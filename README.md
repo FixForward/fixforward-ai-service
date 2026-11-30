@@ -98,25 +98,33 @@ This increment prepares prompts only. Structured response mapping, DTOs, model i
 - Does not persist data, call a provider, or mark AI output as verified. Customer confirmation remains required.
 - Cross-service endpoint/authentication remain subject to the joint API contract and authentication propagation decisions.
 
-## K3.14 / J2.4 / J2.9 â€” Internal document extraction API
+## K3.14 / J2.4 / J2.9 — Internal Document Extraction API
 
-The AI Service exposes `POST /api/v1/document-extractions` for Document Service only. The request contains `documentId`, `documentType` (`INVOICE` or `WARRANTY`), and the already-extracted OCR `extractedText`. The AI Service never reads Document Service storage or database and does not receive customer credentials.
+### Contract and approval status
 
-Document Service must authenticate the customer, enforce document ownership, and retrieve OCR text before making this call. The response contains the same `documentId` and `documentType`, schema version `1`, and typed invoice/warranty fields with confidence and evidence. The AI Service assigns correlation values itself rather than asking the model to generate them. All extracted values remain advisory and pending customer confirmation.
+The AI Service implements the proposed internal invoice/warranty extraction API. Kashyap has approved the core REST method, path, request/response fields and extraction semantics. Raja's approval is still pending, so the cross-service contract is not yet jointly approved or production-final.
 
-### Internal service identity (J2.9)
+Tracking records:
+- J2.4 REST API contract: https://github.com/FixForward/fixforward-infrastructure/issues/1
+- J2.9 authentication alignment: https://github.com/FixForward/fixforward-infrastructure/issues/2
+- AI Service implementation PR: https://github.com/FixForward/fixforward-ai-service/pull/2
 
-Both local services use the same high-entropy `AI_SERVICE_SHARED_TOKEN`, stored only in their Git-ignored `.env` files. Document Service sends it in the `X-Service-Token` header. The AI Service compares it in constant time and fails closed if it is missing or incorrect. Do not forward the customer's JWT. For non-local deployment, use HTTPS/private networking and a managed secret store with a rotation procedure; the local shared token is the development service identity.
+### Endpoint
 
-The shared error-envelope format remains subject to the separate joint J2.8 decision. Until then, this endpoint uses HTTP status semantics and Spring Problem Details for AI provider/validation failures. Never log OCR source text, the service token, or the Groq API key.
+- Method: `POST`
+- Path: `/api/v1/document-extractions`
+- Content-Type: `application/json`
+- Caller: Document Service
+- Receiver: AI Service
 
-### Local configuration
+### Request
 
-- AI Service: `fixforward.security.service-token=${AI_SERVICE_SHARED_TOKEN:}`
-- Document Service: `AI_SERVICE_BASE_URL=http://localhost:8084`
-- Both `.env` files: same `AI_SERVICE_SHARED_TOKEN` value (generated locally by the K3.14 setup script)
+`DocumentExtractionRequest` contains:
+- `documentId`: required UUID.
+- `documentType`: `INVOICE` or `WARRANTY`.
+- `extractedText`: non-empty OCR text supplied by Document Service.
 
-### Contract request example
+Example:
 
 ```json
 {
@@ -126,4 +134,65 @@ The shared error-envelope format remains subject to the separate joint J2.8 deci
 }
 ```
 
-The response shape is the existing `DocumentExtractionResponse` DTO. Document Service must validate the response again and persist it as `AWAITING_CONFIRMATION`; it must not write verified Product Passport data in K3.14.
+### Response
+
+`DocumentExtractionResponse` contains `documentId`, `documentType`, `schemaVersion` and `fields`.
+
+`DocumentExtractionFields` contains:
+- Text-valued fields: `brand`, `productCategory`, `modelNumber`, `serialNumber`, `purchaseDate`, `purchasePrice`, `currency`, `warrantyStartDate`, `warrantyEndDate`, `coverageDetails` and `exclusions`.
+- Integer-valued field: `warrantyPeriodMonths`.
+
+Each present field contains `value`, advisory `confidence` and source `evidence`. Text field values are strings; `warrantyPeriodMonths.value` is an integer.
+
+### Validation and business semantics
+
+- Missing or ambiguous values remain null; they must not be inferred or fabricated.
+- When `value` is null, `confidence` and `evidence` must also be null.
+- Present values require confidence between 0 and 1 and evidence found in the submitted OCR text.
+- Dates use ISO-8601 `yyyy-MM-dd`.
+- Purchase price is a decimal string; currency is a three-letter uppercase code.
+- Warranty period, when present, is a positive integer number of months.
+- AI output is advisory and remains pending customer confirmation. It is not verified Product Passport data.
+
+### Service ownership
+
+- Document Service owns document metadata, private storage, OCR, customer authentication and document-ownership checks.
+- AI Service owns prompts, model orchestration and structured response validation.
+- AI Service must not access the Document Service database or object storage.
+- Document Service remains responsible for customer confirmation and persistence of confirmed information.
+
+### Authentication — J2.9
+
+The approved FixForward authentication architecture specifies OAuth2 client credentials for service-to-service communication, with individual service identities, short-lived access tokens and least-privilege permissions.
+
+Kashyap has approved applying this architecture to Document Service → AI Service. Raja's integration approval and implementation details remain pending. The exact token issuer/endpoint, client registration, AI Service audience, least-privilege scope, token lifetime/renewal and signing-key/JWKS configuration must be agreed and recorded before production integration.
+
+**Current implementation discrepancy:** this branch currently uses a static `X-Service-Token` / `AI_SERVICE_SHARED_TOKEN` filter. This is a prototype/local-development mechanism only and is not approved as the production service identity. It must be replaced with the agreed OAuth2 resource-server validation before production integration. The customer JWT is not forwarded for this internal extraction call; Document Service remains responsible for customer and document authorization.
+
+### Error handling
+
+- Current implementation returns HTTP 502 for AI provider failures and invalid structured model output.
+- Current static service-token filter returns HTTP 401 for a missing/incorrect token and HTTP 503 when its server-side token is not configured.
+- The common API error envelope remains subject to J2.8 agreement.
+
+### Remaining joint decisions
+
+- Raja's approval of the core J2.4 request/response contract.
+- Maximum OCR text/payload size.
+- Request timeout, retry and idempotency behaviour.
+- Correlation/request ID requirements.
+- J2.8 common error response alignment.
+- OAuth2 token issuer, client registration, audience/scope, lifetime/renewal and validation-key distribution.
+
+### Security requirements
+
+- Never commit API keys, passwords, service credentials or `.env` files.
+- Never log OCR source text, access tokens, service credentials or Groq API keys.
+- Use HTTPS outside local development.
+- Keep database ownership within each service.
+
+### Approval record
+
+- Kashyap: approved core J2.4 contract and J2.9 OAuth2 approach on 2026-12-01.
+- Raja: pending.
+- Status: partially approved; not production-final until joint approval and remaining details are recorded.
