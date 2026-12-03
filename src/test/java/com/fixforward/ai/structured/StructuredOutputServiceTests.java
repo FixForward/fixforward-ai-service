@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.fixforward.ai.structured.AiProviderCallException;
+import com.fixforward.ai.structured.InvalidStructuredOutputException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
@@ -78,9 +80,51 @@ class StructuredOutputServiceTests {
         when(requestSpec.call()).thenReturn(responseSpec);
         when(responseSpec.entity(SampleStructuredResponse.class)).thenReturn(null);
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(InvalidStructuredOutputException.class,
                 () -> service.generate("system prompt", "user prompt", SampleStructuredResponse.class));
     }
 
+    @Test
+    void wrapsProviderInvocationFailureAsProviderCallException() {
+        IllegalStateException providerCause =
+                new IllegalStateException("raw provider detail");
+
+        when(chatClient.prompt()).thenReturn(requestSpec);
+        when(requestSpec.system("system prompt")).thenReturn(requestSpec);
+        when(requestSpec.user("user prompt")).thenReturn(requestSpec);
+        when(requestSpec.call()).thenThrow(providerCause);
+
+        AiProviderCallException exception = assertThrows(
+                AiProviderCallException.class,
+                () -> service.generate(
+                        "system prompt",
+                        "user prompt",
+                        SampleStructuredResponse.class));
+
+        assertEquals("AI provider call failed.", exception.getMessage());
+        assertSame(providerCause, exception.getCause());
+    }
+
+    @Test
+    void wrapsResponseConversionFailureAsInvalidStructuredOutput() {
+        IllegalArgumentException conversionCause =
+                new IllegalArgumentException("raw conversion detail");
+
+        when(chatClient.prompt()).thenReturn(requestSpec);
+        when(requestSpec.system("system prompt")).thenReturn(requestSpec);
+        when(requestSpec.user("user prompt")).thenReturn(requestSpec);
+        when(requestSpec.call()).thenReturn(responseSpec);
+        when(responseSpec.entity(SampleStructuredResponse.class))
+                .thenThrow(conversionCause);
+
+        InvalidStructuredOutputException exception = assertThrows(
+                InvalidStructuredOutputException.class,
+                () -> service.generate(
+                        "system prompt",
+                        "user prompt",
+                        SampleStructuredResponse.class));
+
+        assertSame(conversionCause, exception.getCause());
+    }
     private record SampleStructuredResponse(String referenceNumber) { }
 }

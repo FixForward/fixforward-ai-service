@@ -1,8 +1,8 @@
 package com.fixforward.ai.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fixforward.ai.domain.entity.AiTask;
-import com.fixforward.ai.domain.entity.RepairAssessment;
 import com.fixforward.ai.domain.enums.AiTaskStatus;
 import com.fixforward.ai.domain.enums.AiTaskType;
 import com.fixforward.ai.dto.PossibleCause;
@@ -10,19 +10,17 @@ import com.fixforward.ai.dto.RepairAssessmentFields;
 import com.fixforward.ai.dto.RepairAssessmentRequest;
 import com.fixforward.ai.dto.RepairAssessmentResponse;
 import com.fixforward.ai.prompt.RepairAssessmentPromptService;
-import com.fixforward.ai.repository.AiTaskRepository;
-import com.fixforward.ai.repository.RepairAssessmentRepository;
+import com.fixforward.ai.structured.AiProviderCallException;
 import com.fixforward.ai.structured.StructuredOutputService;
 import com.fixforward.ai.validation.RepairAssessmentResponseValidator;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,8 +38,7 @@ class RepairAssessmentOrchestrationServiceTests {
     private RepairAssessmentPromptService promptService;
     private StructuredOutputService structuredOutputService;
     private RepairAssessmentResponseValidator responseValidator;
-    private AiTaskRepository aiTaskRepository;
-    private RepairAssessmentRepository repairAssessmentRepository;
+    private AssessmentTaskLifecycleService lifecycleService;
     private ObjectMapper objectMapper;
     private RepairAssessmentOrchestrationService service;
 
@@ -50,47 +47,37 @@ class RepairAssessmentOrchestrationServiceTests {
         promptService = mock(RepairAssessmentPromptService.class);
         structuredOutputService = mock(StructuredOutputService.class);
         responseValidator = mock(RepairAssessmentResponseValidator.class);
-        aiTaskRepository = mock(AiTaskRepository.class);
-        repairAssessmentRepository = mock(RepairAssessmentRepository.class);
+        lifecycleService = mock(AssessmentTaskLifecycleService.class);
         objectMapper = new ObjectMapper();
 
         service = new RepairAssessmentOrchestrationService(
                 promptService,
                 structuredOutputService,
                 responseValidator,
-                aiTaskRepository,
-                repairAssessmentRepository,
+                lifecycleService,
                 objectMapper);
-
-        when(aiTaskRepository.findByRepairRequestIdAndTaskType(
-                REPAIR_REQUEST_ID,
-                AiTaskType.REPAIR_ASSESSMENT))
-                .thenReturn(Optional.empty());
-
-        when(aiTaskRepository.save(any(AiTask.class))).thenAnswer(invocation -> {
-            AiTask task = invocation.getArgument(0);
-            assignTaskId(task, AI_TASK_ID);
-            return task;
-        });
 
         when(promptService.renderSystemPrompt()).thenReturn("system prompt");
         when(promptService.buildUserPrompt(any(RepairAssessmentRequest.class)))
                 .thenReturn("user prompt");
+        when(structuredOutputService.generate(
+                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                .thenReturn(validFields());
+        when(lifecycleService.startAttempt(REPAIR_REQUEST_ID))
+                .thenReturn(processingTask());
+        when(lifecycleService.completeAttempt(
+                any(RepairAssessmentResponse.class), any(JsonNode.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
-    void generatesPersistsAndCompletesRepairAssessment() {
+    void generatesValidatesAndDelegatesAtomicCompletion() {
         RepairAssessmentFields fields = validFields();
-
         when(structuredOutputService.generate(
-                anyString(),
-                anyString(),
-                eq(RepairAssessmentFields.class)))
+                anyString(), anyString(), eq(RepairAssessmentFields.class)))
                 .thenReturn(fields);
 
-        RepairAssessmentRequest request = validRequest();
-
-        RepairAssessmentResponse response = service.assess(request);
+        RepairAssessmentResponse response = service.assess(validRequest());
 
         assertNotNull(response);
         assertEquals(AI_TASK_ID, response.aiTaskId());
@@ -98,128 +85,44 @@ class RepairAssessmentOrchestrationServiceTests {
         assertEquals("1", response.schemaVersion());
         assertEquals(fields, response.assessment());
 
-        ArgumentCaptor<RepairAssessment> assessmentCaptor =
-                ArgumentCaptor.forClass(RepairAssessment.class);
-
-        verify(repairAssessmentRepository).save(assessmentCaptor.capture());
-
-        RepairAssessment stored = assessmentCaptor.getValue();
-
-        assertEquals("1", stored.getSchemaVersion());
-        assertEquals(AI_TASK_ID, stored.getAiTask().getId());
-        assertEquals(
-                "Washer stops during the wash cycle.",
-                stored.getAssessmentPayload()
-                        .get("faultSummary")
-                        .asText());
-
-        ArgumentCaptor<AiTask> taskCaptor =
-                ArgumentCaptor.forClass(AiTask.class);
-
-        verify(aiTaskRepository, times(2)).save(taskCaptor.capture());
-
-        AiTask finalTask = taskCaptor.getAllValues().get(1);
-
-        assertEquals(AiTaskStatus.COMPLETED, finalTask.getStatus());
-        assertEquals(1, finalTask.getAttemptCount());
-
-        verify(structuredOutputService).generate(
-                anyString(),
-                anyString(),
-                eq(RepairAssessmentFields.class));
+        verify(responseValidator).validateFields(fields);
+        verify(responseValidator).validateResponse(any(RepairAssessmentResponse.class));
+        verify(lifecycleService).completeAttempt(
+                any(RepairAssessmentResponse.class), any(JsonNode.class));
+        verify(lifecycleService, never()).recordFailure(any(), anyString());
     }
 
     @Test
-    void rejectsInvalidGeneratedFieldsBeforeAssessmentPersistence() {
-        RepairAssessmentFields invalidFields = validFields();
-
-        when(structuredOutputService.generate(
-                anyString(),
-                anyString(),
-                eq(RepairAssessmentFields.class)))
-                .thenReturn(invalidFields);
-
-        doThrow(new IllegalArgumentException("Invalid assessment fields"))
-                .when(responseValidator)
-                .validateFields(invalidFields);
-
-        assertThrows(
-                InvalidRepairAssessmentResponseException.class,
-                () -> service.assess(validRequest()));
-
-        verify(repairAssessmentRepository, never())
-                .save(any(RepairAssessment.class));
-
-        verify(aiTaskRepository, times(1)).save(any(AiTask.class));
-    }
-
-    @Test
-    void returnsPersistedAssessmentWhenTaskIsAlreadyCompleted() {
-        AiTask completedTask = new AiTask(
-                REPAIR_REQUEST_ID,
-                AiTaskType.REPAIR_ASSESSMENT);
-
-        completedTask.markProcessing(Instant.parse("2026-12-01T10:00:00Z"));
-        completedTask.markCompleted(Instant.parse("2026-12-01T10:01:00Z"));
-        assignTaskId(completedTask, AI_TASK_ID);
-
-        RepairAssessmentFields fields = validFields();
-
-        RepairAssessment storedAssessment = new RepairAssessment(
-                completedTask,
-                "1",
-                objectMapper.valueToTree(fields),
-                Instant.parse("2026-12-01T10:00:30Z"));
-
-        when(aiTaskRepository.findByRepairRequestIdAndTaskType(
-                REPAIR_REQUEST_ID,
-                AiTaskType.REPAIR_ASSESSMENT))
-                .thenReturn(Optional.of(completedTask));
-
-        when(repairAssessmentRepository.findByAiTask_Id(AI_TASK_ID))
-                .thenReturn(Optional.of(storedAssessment));
+    void recoversFromConcurrentInitialTaskInsertConflict() {
+        when(lifecycleService.startAttempt(REPAIR_REQUEST_ID))
+                .thenThrow(new DataIntegrityViolationException(
+                        "Concurrent request created the unique task first."))
+                .thenReturn(processingTask());
 
         RepairAssessmentResponse response = service.assess(validRequest());
 
+        assertNotNull(response);
         assertEquals(AI_TASK_ID, response.aiTaskId());
-        assertEquals(REPAIR_REQUEST_ID, response.repairRequestId());
-        RepairAssessmentFields persistedFields = response.assessment();
 
-        assertEquals(fields.faultSummary(), persistedFields.faultSummary());
-        assertEquals(fields.urgency(), persistedFields.urgency());
-        assertEquals(fields.troubleshootingGuidance(), persistedFields.troubleshootingGuidance());
-        assertEquals(fields.missingInformation(), persistedFields.missingInformation());
-        assertEquals(fields.followUpQuestions(), persistedFields.followUpQuestions());
-        assertEquals(fields.recommendedNextSteps(), persistedFields.recommendedNextSteps());
-        assertEquals(fields.safetyWarnings(), persistedFields.safetyWarnings());
-        assertEquals(fields.uncertaintyNotes(), persistedFields.uncertaintyNotes());
+        verify(lifecycleService, times(2))
+                .startAttempt(REPAIR_REQUEST_ID);
 
-        assertEquals(0, fields.confidence().compareTo(persistedFields.confidence()));
+        verify(structuredOutputService, times(1)).generate(
+                anyString(),
+                anyString(),
+                eq(RepairAssessmentFields.class));
 
-        assertEquals(fields.possibleCauses().size(), persistedFields.possibleCauses().size());
-        assertEquals(
-                fields.possibleCauses().get(0).cause(),
-                persistedFields.possibleCauses().get(0).cause());
-        assertEquals(
-                fields.possibleCauses().get(0).reasoning(),
-                persistedFields.possibleCauses().get(0).reasoning());
-        assertEquals(
-                0,
-                fields.possibleCauses().get(0).confidence()
-                        .compareTo(persistedFields.possibleCauses().get(0).confidence()));
-
-        verifyNoInteractions(structuredOutputService);
-        verify(repairAssessmentRepository, never())
-                .save(any(RepairAssessment.class));
+        verify(lifecycleService, times(1)).completeAttempt(
+                any(RepairAssessmentResponse.class),
+                any(JsonNode.class));
     }
-
     @Test
-    void wrapsProviderFailureWithoutPersistingAssessment() {
+    void recordsProviderFailureBeforeThrowingSafeException() {
         when(structuredOutputService.generate(
-                anyString(),
-                anyString(),
-                eq(RepairAssessmentFields.class)))
-                .thenThrow(new IllegalStateException("provider detail"));
+                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                .thenThrow(new AiProviderCallException(
+                        "AI provider call failed.",
+                        new IllegalStateException("provider detail must not be persisted")));
 
         AiProviderException exception = assertThrows(
                 AiProviderException.class,
@@ -229,38 +132,109 @@ class RepairAssessmentOrchestrationServiceTests {
         assertEquals(
                 "AI provider did not return a usable repair assessment.",
                 exception.getMessage());
-
-        verify(repairAssessmentRepository, never())
-                .save(any(RepairAssessment.class));
-
-        verify(aiTaskRepository, times(1)).save(any(AiTask.class));
+        verify(lifecycleService).recordFailure(AI_TASK_ID, "AI_PROVIDER_ERROR");
+        verify(lifecycleService, never()).completeAttempt(any(), any());
     }
 
     @Test
-    void rejectsTaskAlreadyProcessingWithoutCallingProvider() {
-        AiTask processingTask = new AiTask(
-                REPAIR_REQUEST_ID,
-                AiTaskType.REPAIR_ASSESSMENT);
+    void recordsMalformedStructuredOutputAsInvalidResponseFailure() {
+        when(structuredOutputService.generate(
+                anyString(),
+                anyString(),
+                eq(RepairAssessmentFields.class)))
+                .thenThrow(new com.fixforward.ai.structured.InvalidStructuredOutputException(
+                        "Structured conversion failed.",
+                        new IllegalArgumentException("malformed model response")));
 
-        processingTask.markProcessing(Instant.parse("2026-12-01T10:00:00Z"));
-        assignTaskId(processingTask, AI_TASK_ID);
+        InvalidRepairAssessmentResponseException exception = assertThrows(
+                InvalidRepairAssessmentResponseException.class,
+                () -> service.assess(validRequest()));
 
-        when(aiTaskRepository.findByRepairRequestIdAndTaskType(
+        assertEquals(
+                "AI repair assessment could not be converted into valid structured output.",
+                exception.getMessage());
+
+        verify(lifecycleService).recordFailure(
+                AI_TASK_ID,
+                "INVALID_AI_RESPONSE");
+
+        verify(lifecycleService, never()).completeAttempt(any(), any());
+    }
+    @Test
+    void recordsInvalidGeneratedFieldsBeforeThrowingSafeException() {
+        RepairAssessmentFields fields = validFields();
+        when(structuredOutputService.generate(
+                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                .thenReturn(fields);
+        doThrow(new IllegalArgumentException("invalid model output detail"))
+                .when(responseValidator).validateFields(fields);
+
+        InvalidRepairAssessmentResponseException exception = assertThrows(
+                InvalidRepairAssessmentResponseException.class,
+                () -> service.assess(validRequest()));
+
+        assertEquals(
+                "AI repair assessment failed schema or field validation.",
+                exception.getMessage());
+        verify(lifecycleService).recordFailure(AI_TASK_ID, "INVALID_AI_RESPONSE");
+        verify(lifecycleService, never()).completeAttempt(any(), any());
+    }
+
+    @Test
+    void recordsInvalidResponseEnvelopeBeforeThrowingSafeException() {
+        doThrow(new IllegalArgumentException("invalid envelope detail"))
+                .when(responseValidator)
+                .validateResponse(any(RepairAssessmentResponse.class));
+
+        assertThrows(
+                InvalidRepairAssessmentResponseException.class,
+                () -> service.assess(validRequest()));
+
+        verify(lifecycleService).recordFailure(AI_TASK_ID, "INVALID_AI_RESPONSE");
+        verify(lifecycleService, never()).completeAttempt(any(), any());
+    }
+
+    @Test
+    void returnsPersistedAssessmentForCompletedTaskWithoutCallingModel() {
+        AiTask completed = new AiTask(
+                REPAIR_REQUEST_ID, AiTaskType.REPAIR_ASSESSMENT);
+        completed.markProcessing(Instant.parse("2026-12-01T10:00:00Z"));
+        completed.markCompleted(Instant.parse("2026-12-01T10:01:00Z"));
+        assignTaskId(completed, AI_TASK_ID);
+
+        RepairAssessmentResponse persisted = new RepairAssessmentResponse(
+                AI_TASK_ID,
                 REPAIR_REQUEST_ID,
-                AiTaskType.REPAIR_ASSESSMENT))
-                .thenReturn(Optional.of(processingTask));
+                "1",
+                Instant.parse("2026-12-01T10:00:30Z"),
+                validFields());
+
+        when(lifecycleService.startAttempt(REPAIR_REQUEST_ID)).thenReturn(completed);
+        when(lifecycleService.loadCompletedAssessment(AI_TASK_ID)).thenReturn(persisted);
+
+        RepairAssessmentResponse response = service.assess(validRequest());
+
+        assertSame(persisted, response);
+        verify(lifecycleService).loadCompletedAssessment(AI_TASK_ID);
+        verifyNoInteractions(structuredOutputService);
+        verify(lifecycleService, never()).completeAttempt(any(), any());
+    }
+
+    @Test
+    void rejectsProcessingTaskWithoutCallingModel() {
+        when(lifecycleService.startAttempt(REPAIR_REQUEST_ID))
+                .thenThrow(new IllegalStateException("Task is already processing."));
 
         assertThrows(
                 IllegalStateException.class,
                 () -> service.assess(validRequest()));
 
         verifyNoInteractions(structuredOutputService);
-        verify(aiTaskRepository, never()).save(any(AiTask.class));
-        verifyNoInteractions(repairAssessmentRepository);
+        verify(lifecycleService, never()).completeAttempt(any(), any());
     }
 
     @Test
-    void rejectsInvalidRequestBeforeRepositoryOrProviderAccess() {
+    void rejectsInvalidRequestBeforePromptOrLifecycleAccess() {
         RepairAssessmentRequest invalidRequest = new RepairAssessmentRequest(
                 null,
                 "The appliance stopped working.",
@@ -271,18 +245,30 @@ class RepairAssessmentOrchestrationServiceTests {
                 List.of());
 
         doThrow(new IllegalArgumentException("Invalid repair request"))
-                .when(responseValidator)
-                .validateRequest(invalidRequest);
+                .when(responseValidator).validateRequest(invalidRequest);
 
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.assess(invalidRequest));
 
-        verifyNoInteractions(aiTaskRepository);
-        verifyNoInteractions(repairAssessmentRepository);
-        verifyNoInteractions(structuredOutputService);
+        verifyNoInteractions(lifecycleService);
         verifyNoInteractions(promptService);
+        verifyNoInteractions(structuredOutputService);
     }
+
+    @Test
+    void promptPreparationFailureDoesNotStartTaskAttempt() {
+        when(promptService.renderSystemPrompt())
+                .thenThrow(new IllegalStateException("prompt resource unavailable"));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> service.assess(validRequest()));
+
+        verifyNoInteractions(lifecycleService);
+        verifyNoInteractions(structuredOutputService);
+    }
+
     private RepairAssessmentRequest validRequest() {
         return new RepairAssessmentRequest(
                 REPAIR_REQUEST_ID,
@@ -309,6 +295,13 @@ class RepairAssessmentOrchestrationServiceTests {
                 List.of("Do not open the appliance or work on internal electrical components."),
                 new BigDecimal("0.70"),
                 "Possible causes are advisory and are not confirmed diagnoses.");
+    }
+
+    private AiTask processingTask() {
+        AiTask task = new AiTask(REPAIR_REQUEST_ID, AiTaskType.REPAIR_ASSESSMENT);
+        task.markProcessing(Instant.parse("2026-12-04T04:00:00Z"));
+        assignTaskId(task, AI_TASK_ID);
+        return task;
     }
 
     private static void assignTaskId(AiTask task, UUID id) {
