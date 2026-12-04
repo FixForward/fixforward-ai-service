@@ -50,7 +50,7 @@ class DocumentExtractionOrchestrationServiceTests {
                 documentId, DocumentExtractionType.INVOICE, source);
         when(promptService.renderInvoiceSystemPrompt()).thenReturn("invoice-system");
         when(promptService.buildInvoiceUserPrompt(source)).thenReturn("invoice-user");
-        when(structuredOutputService.generate("invoice-system", "invoice-user", DocumentExtractionFields.class))
+        when(structuredOutputService.generate(org.mockito.ArgumentMatchers.eq("invoice-system"), org.mockito.ArgumentMatchers.eq("invoice-user"), org.mockito.ArgumentMatchers.eq(DocumentExtractionFields.class), org.mockito.ArgumentMatchers.any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenReturn(fields);
 
         DocumentExtractionResponse response = service.extract(request);
@@ -68,7 +68,7 @@ class DocumentExtractionOrchestrationServiceTests {
                 documentId, DocumentExtractionType.WARRANTY, source);
         when(promptService.renderWarrantySystemPrompt()).thenReturn("warranty-system");
         when(promptService.buildWarrantyUserPrompt(source)).thenReturn("warranty-user");
-        when(structuredOutputService.generate("warranty-system", "warranty-user", DocumentExtractionFields.class))
+        when(structuredOutputService.generate(org.mockito.ArgumentMatchers.eq("warranty-system"), org.mockito.ArgumentMatchers.eq("warranty-user"), org.mockito.ArgumentMatchers.eq(DocumentExtractionFields.class), org.mockito.ArgumentMatchers.any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenReturn(fields);
 
         DocumentExtractionResponse response = service.extract(request);
@@ -97,7 +97,7 @@ class DocumentExtractionOrchestrationServiceTests {
                 documentId, DocumentExtractionType.INVOICE, source);
         when(promptService.renderInvoiceSystemPrompt()).thenReturn("invoice-system");
         when(promptService.buildInvoiceUserPrompt(source)).thenReturn("invoice-user");
-        when(structuredOutputService.generate("invoice-system", "invoice-user", DocumentExtractionFields.class))
+        when(structuredOutputService.generate(org.mockito.ArgumentMatchers.eq("invoice-system"), org.mockito.ArgumentMatchers.eq("invoice-user"), org.mockito.ArgumentMatchers.eq(DocumentExtractionFields.class), org.mockito.ArgumentMatchers.any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenThrow(new IllegalStateException("provider error"));
 
         AiProviderException exception = assertThrows(AiProviderException.class, () -> service.extract(request));
@@ -110,7 +110,7 @@ class DocumentExtractionOrchestrationServiceTests {
                 documentId, DocumentExtractionType.INVOICE, source);
         when(promptService.renderInvoiceSystemPrompt()).thenReturn("invoice-system");
         when(promptService.buildInvoiceUserPrompt(source)).thenReturn("invoice-user");
-        when(structuredOutputService.generate("invoice-system", "invoice-user", DocumentExtractionFields.class))
+        when(structuredOutputService.generate(org.mockito.ArgumentMatchers.eq("invoice-system"), org.mockito.ArgumentMatchers.eq("invoice-user"), org.mockito.ArgumentMatchers.eq(DocumentExtractionFields.class), org.mockito.ArgumentMatchers.any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenReturn(fields);
         doThrow(new IllegalArgumentException("not grounded"))
                 .when(responseValidator).validate(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(request));

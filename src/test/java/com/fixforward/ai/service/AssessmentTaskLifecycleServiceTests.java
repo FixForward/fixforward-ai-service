@@ -1,9 +1,12 @@
 package com.fixforward.ai.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fixforward.ai.domain.entity.AiEventOutbox;
 import com.fixforward.ai.domain.entity.AiTask;
+import com.fixforward.ai.domain.enums.AiAssessmentFailureStage;
 import com.fixforward.ai.domain.enums.AiTaskStatus;
 import com.fixforward.ai.domain.enums.AiTaskType;
+import com.fixforward.ai.repository.AiEventOutboxRepository;
 import com.fixforward.ai.repository.AiTaskRepository;
 import com.fixforward.ai.repository.RepairAssessmentRepository;
 import com.fixforward.ai.validation.RepairAssessmentResponseValidator;
@@ -34,26 +37,32 @@ class AssessmentTaskLifecycleServiceTests {
             Instant.parse("2026-12-04T04:00:00Z");
 
     private AiTaskRepository aiTaskRepository;
+    private RepairAssessmentRepository assessmentRepository;
+    private AiEventOutboxRepository outboxRepository;
     private AssessmentTaskLifecycleService lifecycleService;
 
     @BeforeEach
     void setUp() {
         aiTaskRepository = mock(AiTaskRepository.class);
 
-        RepairAssessmentRepository assessmentRepository =
-                mock(RepairAssessmentRepository.class);
+        assessmentRepository = mock(RepairAssessmentRepository.class);
+        outboxRepository = mock(AiEventOutboxRepository.class);
 
         AssessmentRetryPolicy retryPolicy = new AssessmentRetryPolicy(
                 3,
                 Duration.ofSeconds(30),
                 Duration.ofMinutes(5));
 
+        ObjectMapper objectMapper = new ObjectMapper();
+
         lifecycleService = new AssessmentTaskLifecycleService(
                 aiTaskRepository,
                 assessmentRepository,
+                outboxRepository,
+                new AiAssessmentEventFactory(objectMapper),
                 retryPolicy,
                 mock(RepairAssessmentResponseValidator.class),
-                new ObjectMapper(),
+                objectMapper,
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         when(aiTaskRepository.saveAndFlush(any(AiTask.class)))
@@ -186,7 +195,8 @@ class AssessmentTaskLifecycleServiceTests {
 
         AiTask result = lifecycleService.recordFailure(
                 AI_TASK_ID,
-                "AI_PROVIDER_ERROR");
+                "AI_PROVIDER_ERROR",
+                AiAssessmentFailureStage.PROVIDER_CALL);
 
         assertSame(task, result);
         assertEquals(AiTaskStatus.RETRYING, result.getStatus());
@@ -194,6 +204,9 @@ class AssessmentTaskLifecycleServiceTests {
         assertEquals(NOW.plusSeconds(30), result.getNextRetryAt());
         assertEquals("AI_PROVIDER_ERROR", result.getLastErrorCode());
         assertNull(result.getFailedAt());
+
+        verify(outboxRepository, never())
+                .saveAndFlush(any(AiEventOutbox.class));
     }
 
     @Test
@@ -213,13 +226,17 @@ class AssessmentTaskLifecycleServiceTests {
 
         AiTask result = lifecycleService.recordFailure(
                 AI_TASK_ID,
-                "INVALID_AI_RESPONSE");
+                "INVALID_AI_RESPONSE",
+                AiAssessmentFailureStage.STRUCTURED_OUTPUT);
 
         assertEquals(AiTaskStatus.FAILED, result.getStatus());
         assertEquals(3, result.getAttemptCount());
         assertEquals(NOW, result.getFailedAt());
         assertNull(result.getNextRetryAt());
         assertEquals("INVALID_AI_RESPONSE", result.getLastErrorCode());
+
+        verify(outboxRepository)
+                .saveAndFlush(any(AiEventOutbox.class));
     }
 
     private static void assignTaskId(AiTask task, UUID id) {

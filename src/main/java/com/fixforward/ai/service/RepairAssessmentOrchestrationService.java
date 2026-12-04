@@ -3,8 +3,11 @@ package com.fixforward.ai.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fixforward.ai.domain.entity.AiTask;
+import com.fixforward.ai.domain.enums.AiAssessmentFailureStage;
 import com.fixforward.ai.domain.enums.AiTaskStatus;
+import com.fixforward.ai.domain.enums.AiUsageOperation;
 import com.fixforward.ai.dto.RepairAssessmentFields;
+import com.fixforward.ai.dto.AiUsageContext;
 import com.fixforward.ai.dto.RepairAssessmentRequest;
 import com.fixforward.ai.dto.RepairAssessmentResponse;
 import com.fixforward.ai.prompt.RepairAssessmentPromptService;
@@ -79,17 +82,30 @@ public class RepairAssessmentOrchestrationService {
 
         final RepairAssessmentFields fields;
         try {
+            AiUsageContext usageContext = new AiUsageContext(
+                    AiUsageOperation.REPAIR_ASSESSMENT,
+                    repairRequestId,
+                    task.getId(),
+                    task.getAttemptCount());
+
             fields = structuredOutputService.generate(
                     systemPrompt,
                     userPrompt,
-                    RepairAssessmentFields.class);
+                    RepairAssessmentFields.class,
+                    usageContext);
         } catch (com.fixforward.ai.structured.AiProviderCallException exception) {
-            lifecycleService.recordFailure(task.getId(), PROVIDER_ERROR_CODE);
+            lifecycleService.recordFailure(
+                    task.getId(),
+                    PROVIDER_ERROR_CODE,
+                    AiAssessmentFailureStage.PROVIDER_CALL);
             throw new AiProviderException(
                     "AI provider did not return a usable repair assessment.",
                     exception);
         } catch (com.fixforward.ai.structured.InvalidStructuredOutputException exception) {
-            lifecycleService.recordFailure(task.getId(), INVALID_RESPONSE_ERROR_CODE);
+            lifecycleService.recordFailure(
+                    task.getId(),
+                    INVALID_RESPONSE_ERROR_CODE,
+                    AiAssessmentFailureStage.STRUCTURED_OUTPUT);
             throw new InvalidRepairAssessmentResponseException(
                     "AI repair assessment could not be converted into valid structured output.",
                     exception);
@@ -98,7 +114,10 @@ public class RepairAssessmentOrchestrationService {
         try {
             responseValidator.validateFields(fields);
         } catch (IllegalArgumentException exception) {
-            lifecycleService.recordFailure(task.getId(), INVALID_RESPONSE_ERROR_CODE);
+            lifecycleService.recordFailure(
+                    task.getId(),
+                    INVALID_RESPONSE_ERROR_CODE,
+                    AiAssessmentFailureStage.ASSESSMENT_VALIDATION);
             throw new InvalidRepairAssessmentResponseException(
                     "AI repair assessment failed schema or field validation.",
                     exception);
@@ -115,7 +134,10 @@ public class RepairAssessmentOrchestrationService {
         try {
             responseValidator.validateResponse(response);
         } catch (IllegalArgumentException exception) {
-            lifecycleService.recordFailure(task.getId(), INVALID_RESPONSE_ERROR_CODE);
+            lifecycleService.recordFailure(
+                    task.getId(),
+                    INVALID_RESPONSE_ERROR_CODE,
+                    AiAssessmentFailureStage.ASSESSMENT_VALIDATION);
             throw new InvalidRepairAssessmentResponseException(
                     "AI repair assessment response failed validation.",
                     exception);

@@ -196,3 +196,15 @@ Kashyap has approved applying this architecture to Document Service → AI Servi
 - Kashyap: approved core J2.4 contract and J2.9 OAuth2 approach on 2026-12-01.
 - Raja: pending.
 - Status: partially approved; not production-final until joint approval and remaining details are recorded.
+
+## Current implementation status (R4.15-R4.19)
+
+The AI Service implementation includes assessment completion and failure
+event publishing through a transactional outbox, AI usage logging,
+Docker containerization, and GitHub Actions CI configuration.
+
+Detailed API, event, usage logging, runtime, and integration documentation
+is maintained in [docs/AI-API.md](docs/AI-API.md).
+
+The documentation records implementation status and outstanding joint
+integration decisions. It does not replace the jointly approved contracts.

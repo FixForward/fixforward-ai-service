@@ -3,12 +3,15 @@ package com.fixforward.ai.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fixforward.ai.domain.entity.AiEventOutbox;
 import com.fixforward.ai.domain.entity.AiTask;
+import com.fixforward.ai.domain.enums.AiAssessmentFailureStage;
 import com.fixforward.ai.domain.entity.RepairAssessment;
 import com.fixforward.ai.domain.enums.AiTaskStatus;
 import com.fixforward.ai.domain.enums.AiTaskType;
 import com.fixforward.ai.dto.RepairAssessmentFields;
 import com.fixforward.ai.dto.RepairAssessmentResponse;
+import com.fixforward.ai.repository.AiEventOutboxRepository;
 import com.fixforward.ai.repository.AiTaskRepository;
 import com.fixforward.ai.repository.RepairAssessmentRepository;
 import com.fixforward.ai.validation.RepairAssessmentResponseValidator;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /**
@@ -31,6 +35,8 @@ public class AssessmentTaskLifecycleService {
 
     private final AiTaskRepository aiTaskRepository;
     private final RepairAssessmentRepository repairAssessmentRepository;
+    private final AiEventOutboxRepository outboxRepository;
+    private final AiAssessmentEventFactory eventFactory;
     private final AssessmentRetryPolicy retryPolicy;
     private final RepairAssessmentResponseValidator responseValidator;
     private final ObjectMapper objectMapper;
@@ -39,12 +45,16 @@ public class AssessmentTaskLifecycleService {
     public AssessmentTaskLifecycleService(
             AiTaskRepository aiTaskRepository,
             RepairAssessmentRepository repairAssessmentRepository,
+            AiEventOutboxRepository outboxRepository,
+            AiAssessmentEventFactory eventFactory,
             AssessmentRetryPolicy retryPolicy,
             RepairAssessmentResponseValidator responseValidator,
             ObjectMapper objectMapper,
             Clock clock) {
         this.aiTaskRepository = aiTaskRepository;
         this.repairAssessmentRepository = repairAssessmentRepository;
+        this.outboxRepository = outboxRepository;
+        this.eventFactory = eventFactory;
         this.retryPolicy = retryPolicy;
         this.responseValidator = responseValidator;
         this.objectMapper = objectMapper;
@@ -93,13 +103,25 @@ public class AssessmentTaskLifecycleService {
 
     /**
      * Persists either RETRYING with a due time or terminal FAILED status.
-     * The configured maximum includes the initial attempt.
+     *
+     * A failure event is inserted into the transactional outbox only when
+     * the task becomes terminally FAILED. Intermediate RETRYING transitions
+     * do not emit failure events.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public AiTask recordFailure(UUID taskId, String errorCode) {
+    public AiTask recordFailure(
+            UUID taskId,
+            String errorCode,
+            AiAssessmentFailureStage failureStage) {
+
         if (taskId == null) {
             throw new IllegalArgumentException(
                     "AI task ID must not be null.");
+        }
+
+        if (failureStage == null) {
+            throw new IllegalArgumentException(
+                    "Assessment failure stage must not be null.");
         }
 
         AiTask task = aiTaskRepository.findByIdForUpdate(taskId)
@@ -111,7 +133,7 @@ public class AssessmentTaskLifecycleService {
                     "Only a processing task can record an attempt failure.");
         }
 
-        Instant failureTime = clock.instant();
+        Instant failureTime = clock.instant().truncatedTo(ChronoUnit.MICROS);
 
         if (retryPolicy.hasAttemptsRemaining(task.getAttemptCount())) {
             Instant nextRetryAt = retryPolicy.nextRetryAt(
@@ -119,15 +141,28 @@ public class AssessmentTaskLifecycleService {
                     task.getAttemptCount());
 
             task.scheduleRetry(nextRetryAt, errorCode);
-        } else {
-            task.markFailed(failureTime, errorCode);
+
+            // Intermediate RETRYING state: no failure event is emitted.
+            return aiTaskRepository.saveAndFlush(task);
         }
 
-        return aiTaskRepository.saveAndFlush(task);
+        task.markFailed(failureTime, errorCode);
+        AiTask failedTask = aiTaskRepository.saveAndFlush(task);
+
+        AiEventOutbox failureEvent = eventFactory.createFailedEvent(
+                failedTask,
+                failureStage,
+                retryPolicy.getMaxAttempts());
+
+        // Same transaction as the terminal FAILED state.
+        outboxRepository.saveAndFlush(failureEvent);
+
+        return failedTask;
     }
 
     /**
-     * Saves the assessment and marks its task completed in one transaction.
+     * Saves the assessment, completes its task and inserts the completion
+     * event into the transactional outbox in one database transaction.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RepairAssessmentResponse completeAttempt(
@@ -159,10 +194,21 @@ public class AssessmentTaskLifecycleService {
                 assessmentPayload,
                 response.generatedAt());
 
-        repairAssessmentRepository.save(assessment);
+        // Flush to obtain the persisted assessment UUID for the event payload.
+        repairAssessmentRepository.saveAndFlush(assessment);
 
-        task.markCompleted(clock.instant());
-        aiTaskRepository.saveAndFlush(task);
+        Instant completedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+
+        task.markCompleted(completedAt);
+        AiTask completedTask = aiTaskRepository.saveAndFlush(task);
+
+        AiEventOutbox completionEvent = eventFactory.createCompletedEvent(
+                completedTask,
+                assessment,
+                completedAt);
+
+        // Assessment, COMPLETED state and event row commit or roll back together.
+        outboxRepository.saveAndFlush(completionEvent);
 
         return response;
     }

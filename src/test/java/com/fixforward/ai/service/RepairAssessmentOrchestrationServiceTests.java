@@ -3,6 +3,7 @@ package com.fixforward.ai.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fixforward.ai.domain.entity.AiTask;
+import com.fixforward.ai.domain.enums.AiAssessmentFailureStage;
 import com.fixforward.ai.domain.enums.AiTaskStatus;
 import com.fixforward.ai.domain.enums.AiTaskType;
 import com.fixforward.ai.dto.PossibleCause;
@@ -61,7 +62,7 @@ class RepairAssessmentOrchestrationServiceTests {
         when(promptService.buildUserPrompt(any(RepairAssessmentRequest.class)))
                 .thenReturn("user prompt");
         when(structuredOutputService.generate(
-                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                anyString(), anyString(), eq(RepairAssessmentFields.class), any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenReturn(validFields());
         when(lifecycleService.startAttempt(REPAIR_REQUEST_ID))
                 .thenReturn(processingTask());
@@ -74,7 +75,7 @@ class RepairAssessmentOrchestrationServiceTests {
     void generatesValidatesAndDelegatesAtomicCompletion() {
         RepairAssessmentFields fields = validFields();
         when(structuredOutputService.generate(
-                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                anyString(), anyString(), eq(RepairAssessmentFields.class), any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenReturn(fields);
 
         RepairAssessmentResponse response = service.assess(validRequest());
@@ -89,7 +90,7 @@ class RepairAssessmentOrchestrationServiceTests {
         verify(responseValidator).validateResponse(any(RepairAssessmentResponse.class));
         verify(lifecycleService).completeAttempt(
                 any(RepairAssessmentResponse.class), any(JsonNode.class));
-        verify(lifecycleService, never()).recordFailure(any(), anyString());
+        verify(lifecycleService, never()).recordFailure(any(), anyString(), any(AiAssessmentFailureStage.class));
     }
 
     @Test
@@ -110,7 +111,7 @@ class RepairAssessmentOrchestrationServiceTests {
         verify(structuredOutputService, times(1)).generate(
                 anyString(),
                 anyString(),
-                eq(RepairAssessmentFields.class));
+                eq(RepairAssessmentFields.class), any(com.fixforward.ai.dto.AiUsageContext.class));
 
         verify(lifecycleService, times(1)).completeAttempt(
                 any(RepairAssessmentResponse.class),
@@ -119,7 +120,7 @@ class RepairAssessmentOrchestrationServiceTests {
     @Test
     void recordsProviderFailureBeforeThrowingSafeException() {
         when(structuredOutputService.generate(
-                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                anyString(), anyString(), eq(RepairAssessmentFields.class), any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenThrow(new AiProviderCallException(
                         "AI provider call failed.",
                         new IllegalStateException("provider detail must not be persisted")));
@@ -132,7 +133,7 @@ class RepairAssessmentOrchestrationServiceTests {
         assertEquals(
                 "AI provider did not return a usable repair assessment.",
                 exception.getMessage());
-        verify(lifecycleService).recordFailure(AI_TASK_ID, "AI_PROVIDER_ERROR");
+        verify(lifecycleService).recordFailure(AI_TASK_ID, "AI_PROVIDER_ERROR", AiAssessmentFailureStage.PROVIDER_CALL);
         verify(lifecycleService, never()).completeAttempt(any(), any());
     }
 
@@ -141,7 +142,7 @@ class RepairAssessmentOrchestrationServiceTests {
         when(structuredOutputService.generate(
                 anyString(),
                 anyString(),
-                eq(RepairAssessmentFields.class)))
+                eq(RepairAssessmentFields.class), any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenThrow(new com.fixforward.ai.structured.InvalidStructuredOutputException(
                         "Structured conversion failed.",
                         new IllegalArgumentException("malformed model response")));
@@ -156,7 +157,8 @@ class RepairAssessmentOrchestrationServiceTests {
 
         verify(lifecycleService).recordFailure(
                 AI_TASK_ID,
-                "INVALID_AI_RESPONSE");
+                "INVALID_AI_RESPONSE",
+                AiAssessmentFailureStage.STRUCTURED_OUTPUT);
 
         verify(lifecycleService, never()).completeAttempt(any(), any());
     }
@@ -164,7 +166,7 @@ class RepairAssessmentOrchestrationServiceTests {
     void recordsInvalidGeneratedFieldsBeforeThrowingSafeException() {
         RepairAssessmentFields fields = validFields();
         when(structuredOutputService.generate(
-                anyString(), anyString(), eq(RepairAssessmentFields.class)))
+                anyString(), anyString(), eq(RepairAssessmentFields.class), any(com.fixforward.ai.dto.AiUsageContext.class)))
                 .thenReturn(fields);
         doThrow(new IllegalArgumentException("invalid model output detail"))
                 .when(responseValidator).validateFields(fields);
@@ -176,7 +178,10 @@ class RepairAssessmentOrchestrationServiceTests {
         assertEquals(
                 "AI repair assessment failed schema or field validation.",
                 exception.getMessage());
-        verify(lifecycleService).recordFailure(AI_TASK_ID, "INVALID_AI_RESPONSE");
+        verify(lifecycleService).recordFailure(
+                AI_TASK_ID,
+                "INVALID_AI_RESPONSE",
+                AiAssessmentFailureStage.ASSESSMENT_VALIDATION);
         verify(lifecycleService, never()).completeAttempt(any(), any());
     }
 
@@ -190,7 +195,10 @@ class RepairAssessmentOrchestrationServiceTests {
                 InvalidRepairAssessmentResponseException.class,
                 () -> service.assess(validRequest()));
 
-        verify(lifecycleService).recordFailure(AI_TASK_ID, "INVALID_AI_RESPONSE");
+        verify(lifecycleService).recordFailure(
+                AI_TASK_ID,
+                "INVALID_AI_RESPONSE",
+                AiAssessmentFailureStage.ASSESSMENT_VALIDATION);
         verify(lifecycleService, never()).completeAttempt(any(), any());
     }
 
