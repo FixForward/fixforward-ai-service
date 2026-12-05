@@ -1,0 +1,22 @@
+# Git metadata and CI configuration
+.git
+.github
+
+# Environment files and credentials
+.env
+.env.*
+
+# Maven output
+target/
+**/target/
+
+# Local development files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Logs and local test reports
+*.log
+logs/
+reports/

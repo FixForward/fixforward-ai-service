@@ -43,6 +43,7 @@ jobs:
       GROQ_API_KEY: ""
       GROQ_CHAT_MODEL: openai/gpt-oss-120b
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
+      AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
 
     steps:
       - name: Checkout repository
@@ -60,3 +61,6 @@ jobs:
 
       - name: Build and run tests
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+
+      - name: Build Docker image
+        run: docker build --pull --tag fixforward-ai-service:ci .
