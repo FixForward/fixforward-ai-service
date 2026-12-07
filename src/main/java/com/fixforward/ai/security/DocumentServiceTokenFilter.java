@@ -21,10 +21,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class DocumentServiceTokenFilter extends OncePerRequestFilter {
 
+    public static final String ENDPOINT_PATH = "/api/v1/document-extractions";
+    public static final String QUOTATION_ANALYSIS_ENDPOINT_PATH = "/api/v1/quotation-analyses";
     public static final String TOKEN_HEADER = "X-Service-Token";
     private static final Set<String> INTERNAL_ENDPOINTS = Set.of(
-            "/api/v1/document-extractions",
-            "/api/v1/quotation-analyses");
+            ENDPOINT_PATH, QUOTATION_ANALYSIS_ENDPOINT_PATH);
 
     private final String expectedToken;
 
