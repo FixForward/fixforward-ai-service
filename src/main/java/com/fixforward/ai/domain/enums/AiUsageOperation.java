@@ -9,5 +9,7 @@ public enum AiUsageOperation {
 
     INVOICE_EXTRACTION,
 
-    WARRANTY_EXTRACTION
+    WARRANTY_EXTRACTION,
+
+    QUOTATION_ANALYSIS
 }
