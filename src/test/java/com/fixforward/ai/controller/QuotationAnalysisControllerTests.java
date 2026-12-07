@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -55,7 +56,7 @@ class QuotationAnalysisControllerTests {
         mvc.perform(post("/api/v1/quotation-analyses")
                 .header("X-Service-Token", "test-token")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"currency\\":\\"bad\\",\\"items\\":[]}"))
+                .content(objectMapper.writeValueAsBytes(Map.of("currency", "bad", "items", List.of()))))
                 .andExpect(status().isBadRequest());
     }
 }
