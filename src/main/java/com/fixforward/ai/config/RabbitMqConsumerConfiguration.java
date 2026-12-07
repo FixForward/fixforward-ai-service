@@ -53,9 +53,9 @@ public class RabbitMqConsumerConfiguration {
     @Bean public MessageConverter rabbitMessageConverter() { return new JacksonJsonMessageConverter(); }
     @Bean public MethodInterceptor rabbitListenerRetryAdvice(
             @Value("${fixforward.ai.consumer.retry.max-retries:2}") int maxRetries,
-            @Value("${fixforward.ai.consumer.retry.initial-interval:500}") long initialInterval,
+            @Value("${fixforward.ai.consumer.retry.initial-interval:30000}") long initialInterval,
             @Value("${fixforward.ai.consumer.retry.multiplier:2.0}") double multiplier,
-            @Value("${fixforward.ai.consumer.retry.max-interval:5000}") long maxInterval) {
+            @Value("${fixforward.ai.consumer.retry.max-interval:300000}") long maxInterval) {
         return RetryInterceptorBuilder.stateless().maxRetries(maxRetries)
                 .backOffOptions(initialInterval, multiplier, maxInterval)
                 .recoverer(new RejectAndDontRequeueRecoverer()).build();
