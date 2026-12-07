@@ -23,7 +23,7 @@ import com.fixforward.ai.service.QuotationAnalysisOrchestrationService;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(QuotationAnalysisController.class)
+@WebMvcTest(properties = "fixforward.security.service-token=test-token", controllers = QuotationAnalysisController.class)
 @Import(QuotationAnalysisExceptionHandler.class)
 class QuotationAnalysisControllerTests {
 
@@ -42,6 +42,7 @@ class QuotationAnalysisControllerTests {
                 "EUR", new BigDecimal("10"), new BigDecimal("2"), new BigDecimal("12"), List.of(item));
 
         mvc.perform(post("/api/v1/quotation-analyses")
+                .header("X-Service-Token", "test-token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsBytes(request)))
                 .andExpect(status().isOk())
@@ -52,8 +53,9 @@ class QuotationAnalysisControllerTests {
     @Test
     void rejectsInvalidRequest() throws Exception {
         mvc.perform(post("/api/v1/quotation-analyses")
+                .header("X-Service-Token", "test-token")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"currency\":\"bad\",\"items\":[]}"))
+                .content("{\\"currency\\":\\"bad\\",\\"items\\":[]}"))
                 .andExpect(status().isBadRequest());
     }
 }
