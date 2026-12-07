@@ -223,8 +223,41 @@ It is disabled by default in local configuration.
 Delivery is at-least-once. Consumers must be idempotent because
 a message can be delivered again after an acknowledgement or lease failure.
 
-The publisher does not imply that an inbound RabbitMQ consumer
-or public repair-assessment REST endpoint exists in the AI Service.
+### Inbound repair request submission consumer
+
+The AI Service also consumes the producer's flat `RepairRequestSubmitted`
+v1 event to start mandatory assessment processing.
+
+- Exchange: `fixforward.events` (durable topic)
+- Routing key: `repair-request.submitted.v1`
+- AI Service queue: `fixforward.ai-service.repair-request-submitted`
+- Dead-letter exchange: `fixforward.events.dlx`
+- AI Service dead-letter queue: `fixforward.ai-service.repair-request-submitted.dlq`
+- Dead-letter routing key: `ai-service.repair-request-submitted.dead`
+
+The inbound producer payload uses `eventType`, `schemaVersion`,
+`eventId`, `occurredAt`, `repairRequestId`, `customerId`,
+`productId`, `status`, `attachmentDocumentIds`, and `faultDetails`.
+This is intentionally distinct from the AI Service's outbound event envelope,
+which uses `eventName` and nested `data`.
+
+The listener validates the event and maps the fault description, error code,
+and additional information into the existing assessment request. The current
+producer contract does not supply product category, brand/model, symptom
+lists, or troubleshooting history; the consumer does not infer those values.
+
+The listener invokes the existing idempotent assessment orchestration.
+Successful completion is acknowledged by the broker. Processing exceptions
+are retried with bounded exponential backoff (three total broker deliveries
+by default, with 30-second initial delay and a 5-minute cap); exhausted
+messages are rejected without requeue and routed to the configured DLQ.
+The persisted assessment retry policy also defaults to three total model
+attempts with 30-second initial delay and a 5-minute cap. Keep the two
+policies aligned when changing configuration.
+
+This inbound event consumer does not create a public repair-assessment
+REST endpoint. The outbound assessment event publisher and inbound
+repair-request consumer are separate messaging responsibilities.
 
 ## 7. AI usage logging
 
