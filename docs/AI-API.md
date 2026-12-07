@@ -252,6 +252,7 @@ Supported operation types:
 - `REPAIR_ASSESSMENT`
 - `INVOICE_EXTRACTION`
 - `WARRANTY_EXTRACTION`
+- `QUOTATION_ANALYSIS`
 
 Supported statuses:
 
@@ -272,8 +273,8 @@ performed inside the model client.
 
 Flyway manages the AI Service schema.
 
-The current migration sequence is V1 through V6.
-The latest migration creates the AI usage logging table.
+The current migration sequence is V1 through V7.
+V6 creates AI usage logging; V7 extends the allowed operation types with `QUOTATION_ANALYSIS`.
 
 Hibernate uses `ddl-auto=validate`; schema evolution is handled
 through Flyway migrations.
@@ -348,3 +349,15 @@ The following joint integration items must not be treated as finalized:
 
 This document records the current AI Service implementation.
 It does not replace the jointly approved cross-service contracts.
+
+## 13. Quotation analysis API
+
+The Quotation Service integration is documented in [QUOTATION-ANALYSIS.md](QUOTATION-ANALYSIS.md).
+
+### POST /api/v1/quotation-analyses
+
+Accepts a quotation ID, repair request ID, currency, deterministic totals, and itemised parts/labour. It returns an advisory structured analysis containing a summary, price assessment, value assessment, concrete risks, provider questions, recommendation, and disclaimer. It does not mutate the quotation or make an acceptance decision.
+
+The endpoint is protected by the same development-only X-Service-Token filter as document extraction. This is not production OAuth2. Quotation Service must authorize the customer/quotation before calling AI Service and must not forward customer JWTs.
+
+The operation is logged as QUOTATION_ANALYSIS; V7 extends the usage-log operation constraint. No prompt or quotation content is persisted in usage logs.
