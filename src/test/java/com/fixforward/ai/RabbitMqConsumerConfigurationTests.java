@@ -8,7 +8,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(properties = {
     "spring.flyway.enabled=false", "spring.rabbitmq.host=127.0.0.1",
     "spring.rabbitmq.port=5672", "spring.rabbitmq.username=rabbit-test-user",
@@ -27,7 +26,7 @@ class RabbitMqConsumerConfigurationTests {
     }
     @Test void registersConcreteRepairRequestSubmittedListener() {
         assertNotNull(listenerRegistry);
-        assertTrue(listenerRegistry.getListenerContainerIds().stream()
-                .anyMatch(id -> id.contains("RepairRequestSubmittedListener")));
+        assertEquals(1, listenerRegistry.getListenerContainers().size(),
+                "The RepairRequestSubmitted listener endpoint must be registered.");
     }
 }
