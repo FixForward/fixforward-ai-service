@@ -16,7 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.fixforward.ai.dto.QuotationAnalysisRequest;
 import com.fixforward.ai.dto.QuotationAnalysisResponse;
 import com.fixforward.ai.service.QuotationAnalysisOrchestrationService;
