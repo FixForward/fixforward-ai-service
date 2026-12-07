@@ -3,6 +3,7 @@ package com.fixforward.ai.security;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Set;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,14 +15,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Protects the internal Document Service extraction endpoint with a shared service identity.
- * The customer JWT is deliberately not forwarded to the AI Service.
+ * Protects internal Document Service and Quotation Service endpoints with the
+ * prototype shared service identity. This filter is not production OAuth2.
  */
 @Component
 public class DocumentServiceTokenFilter extends OncePerRequestFilter {
 
-    public static final String ENDPOINT_PATH = "/api/v1/document-extractions";
     public static final String TOKEN_HEADER = "X-Service-Token";
+    private static final Set<String> INTERNAL_ENDPOINTS = Set.of(
+            "/api/v1/document-extractions",
+            "/api/v1/quotation-analyses");
 
     private final String expectedToken;
 
@@ -32,7 +35,7 @@ public class DocumentServiceTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !ENDPOINT_PATH.equals(request.getServletPath());
+        return !INTERNAL_ENDPOINTS.contains(request.getServletPath());
     }
 
     @Override
