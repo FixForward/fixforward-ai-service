@@ -208,3 +208,38 @@ is maintained in [docs/AI-API.md](docs/AI-API.md).
 
 The documentation records implementation status and outstanding joint
 integration decisions. It does not replace the jointly approved contracts.
+
+
+## K6.14 — Internal lifecycle explanation API
+
+The AI Service provides `POST /api/v1/lifecycle-explanations` for Lifecycle Service to request advisory narrative for an already-calculated assessment.
+
+- Request fields: assessment ID, ISO currency and each deterministic option's type, feasibility, calculation status, rank, score, calculated value and evidence explanation.
+- Response fields: overall summary, one narrative explanation per supplied option, limitations and a server-owned disclaimer.
+- The model is instructed to explain only. It must not calculate or alter feasibility, values, scores, currencies or ranks.
+- Response validation requires exact one-to-one option coverage and rejects numeric or currency claims in narrative fields. Deterministic values remain owned by Lifecycle Service.
+- The endpoint is protected by the existing `X-Service-Token` prototype filter. This is development-only authentication, not production OAuth2. Do not expose this endpoint in a production environment until the agreed service-to-service OAuth2 resource-server boundary is implemented.
+- Provider failures and invalid structured output return a safe HTTP 502 response. AI failure does not invalidate or replace the deterministic Lifecycle assessment.
+- AI usage logging records operation and assessment correlation metadata only; prompts, source evidence and generated narratives are not persisted by usage logging.
+
+Example local request shape (use synthetic data only):
+
+```json
+{
+  "assessmentId": "11111111-1111-4111-8111-111111111111",
+  "currency": "INR",
+  "options": [
+    {
+      "type": "REPAIR",
+      "feasible": true,
+      "calculationStatus": "EVALUABLE",
+      "rank": 1,
+      "score": 100.00,
+      "estimatedValue": 7500.00,
+      "explanation": "Sourced repair and replacement evidence is available."
+    }
+  ]
+}
+```
+
+This endpoint is advisory only. It does not authorize customer access, fetch Product or Quotation data, or make lifecycle decisions.
