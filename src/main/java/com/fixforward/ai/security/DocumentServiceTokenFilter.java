@@ -23,9 +23,10 @@ public class DocumentServiceTokenFilter extends OncePerRequestFilter {
 
     public static final String ENDPOINT_PATH = "/api/v1/document-extractions";
     public static final String QUOTATION_ANALYSIS_ENDPOINT_PATH = "/api/v1/quotation-analyses";
+    public static final String LIFECYCLE_EXPLANATION_ENDPOINT_PATH = "/api/v1/lifecycle-explanations";
     public static final String TOKEN_HEADER = "X-Service-Token";
     private static final Set<String> INTERNAL_ENDPOINTS = Set.of(
-            ENDPOINT_PATH, QUOTATION_ANALYSIS_ENDPOINT_PATH);
+            ENDPOINT_PATH, QUOTATION_ANALYSIS_ENDPOINT_PATH, LIFECYCLE_EXPLANATION_ENDPOINT_PATH);
 
     private final String expectedToken;
 
