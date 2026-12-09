@@ -30,7 +30,7 @@ jobs:
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
       # CI validates application and persistence behavior without requiring a live broker.
-      SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP: "false"
+      FIXFORWARD_AI_CONSUMER_LISTENER_AUTO_STARTUP: "false"
       SPRING_RABBITMQ_DYNAMIC: "false"
       # Keep JDBC startup parameters portable across the self-hosted runner's
       # local timezone and the Linux PostgreSQL container's timezone database.
