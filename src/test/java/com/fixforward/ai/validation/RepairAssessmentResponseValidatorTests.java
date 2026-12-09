@@ -69,7 +69,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.7"),
-                "The appliance model is not known.");
+                "The appliance model is not known.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -88,7 +90,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("1.01"),
-                "Insufficient information was provided.");
+                "Insufficient information was provided.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -112,7 +116,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -131,7 +137,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -150,7 +158,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -199,7 +209,7 @@ class RepairAssessmentResponseValidatorTests {
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                "1",
+                "2",
                 Instant.parse("2026-12-04T00:00:00Z"),
                 validFields());
 
@@ -211,7 +221,7 @@ class RepairAssessmentResponseValidatorTests {
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                "2",
+                "3",
                 Instant.parse("2026-12-04T00:00:00Z"),
                 validFields());
 
@@ -232,18 +242,61 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                "1",
+                "2",
                 Instant.parse("2026-12-04T00:00:00Z"),
                 invalid);
 
         assertThrows(
                 IllegalArgumentException.class,
                 () -> validator.validateResponse(response));
+    }
+
+    @Test
+    void acceptsLegacySchemaOneWithoutMatchingFieldsForHistoricalReads() {
+        RepairAssessmentResponse response = new RepairAssessmentResponse(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "1",
+                Instant.parse("2026-12-04T00:00:00Z"),
+                fieldsWithoutMatchingData());
+
+        assertDoesNotThrow(() -> validator.validateResponse(response));
+    }
+
+    @Test
+    void rejectsSchemaTwoWithoutMatchingFields() {
+        RepairAssessmentResponse response = new RepairAssessmentResponse(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "2",
+                Instant.parse("2026-12-04T00:00:00Z"),
+                fieldsWithoutMatchingData());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> validator.validateResponse(response));
+    }
+
+    private RepairAssessmentFields fieldsWithoutMatchingData() {
+        return new RepairAssessmentFields(
+                "The appliance is not draining water as expected.",
+                List.of(),
+                "UNKNOWN",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new BigDecimal("0.5"),
+                "The available information is incomplete.",
+                null,
+                null);
     }
 
     private RepairAssessmentFields validFields() {
@@ -260,6 +313,8 @@ class RepairAssessmentResponseValidatorTests {
                 List.of("Arrange a qualified inspection if the issue continues."),
                 List.of(),
                 new BigDecimal("0.65"),
-                "The appliance model and inspection findings are not available.");
+                "The appliance model and inspection findings are not available.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
     }
 }

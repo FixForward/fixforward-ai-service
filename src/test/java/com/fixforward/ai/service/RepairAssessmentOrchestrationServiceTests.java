@@ -83,7 +83,7 @@ class RepairAssessmentOrchestrationServiceTests {
         assertNotNull(response);
         assertEquals(AI_TASK_ID, response.aiTaskId());
         assertEquals(REPAIR_REQUEST_ID, response.repairRequestId());
-        assertEquals("1", response.schemaVersion());
+        assertEquals("2", response.schemaVersion());
         assertEquals(fields, response.assessment());
 
         verify(responseValidator).validateFields(fields);
@@ -302,7 +302,9 @@ class RepairAssessmentOrchestrationServiceTests {
                 List.of("Arrange qualified inspection if the issue continues."),
                 List.of("Do not open the appliance or work on internal electrical components."),
                 new BigDecimal("0.70"),
-                "Possible causes are advisory and are not confirmed diagnoses.");
+                "Possible causes are advisory and are not confirmed diagnoses.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
     }
 
     private AiTask processingTask() {

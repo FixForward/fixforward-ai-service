@@ -63,7 +63,7 @@ public class RabbitMqConsumerConfiguration {
     @Bean public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
             ConnectionFactory connectionFactory, MessageConverter rabbitMessageConverter,
             MethodInterceptor rabbitListenerRetryAdvice,
-            @Value("${spring.rabbitmq.listener.simple.auto-startup:true}") boolean autoStartup) {
+            @Value("${fixforward.ai.consumer.listener-auto-startup:true}") boolean autoStartup) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(rabbitMessageConverter);

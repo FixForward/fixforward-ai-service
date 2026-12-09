@@ -247,7 +247,7 @@ class AssessmentRetryPersistenceIntegrationTests {
         assertTrue(
                 completionData.path("assessmentSchemaVersion").isTextual(),
                 "Assessment schema version must be represented as a JSON string.");
-        assertEquals("1", completionData.path("assessmentSchemaVersion").asText());
+        assertEquals("2", completionData.path("assessmentSchemaVersion").asText());
         assertTrue(completionData.path("assessment").isObject());
         assertEquals(
                 "Washer stops during the wash cycle.",
@@ -425,7 +425,9 @@ class AssessmentRetryPersistenceIntegrationTests {
                 List.of("Arrange qualified inspection if the issue continues."),
                 List.of("Do not open the appliance or work on internal electrical components."),
                 new BigDecimal("0.70"),
-                "Possible causes are advisory and are not confirmed diagnoses.");
+                "Possible causes are advisory and are not confirmed diagnoses.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
     }
     private AiTask findTask() {
         return aiTaskRepository.findByRepairRequestIdAndTaskType(

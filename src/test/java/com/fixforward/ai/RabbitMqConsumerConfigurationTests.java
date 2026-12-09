@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
     "spring.flyway.enabled=false", "spring.rabbitmq.host=127.0.0.1",
     "spring.rabbitmq.port=5672", "spring.rabbitmq.username=rabbit-test-user",
     "spring.rabbitmq.password=rabbit-test-password", "spring.rabbitmq.virtual-host=/",
-    "spring.rabbitmq.listener.simple.auto-startup=false"
+    // Disable the custom listener factory startup; the test only verifies endpoint registration.
+    "fixforward.ai.consumer.listener-auto-startup=false"
 })
 class RabbitMqConsumerConfigurationTests {
     @Autowired ConnectionFactory connectionFactory;
