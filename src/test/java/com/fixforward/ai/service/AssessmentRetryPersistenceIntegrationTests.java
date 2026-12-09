@@ -247,7 +247,7 @@ class AssessmentRetryPersistenceIntegrationTests {
         assertTrue(
                 completionData.path("assessmentSchemaVersion").isTextual(),
                 "Assessment schema version must be represented as a JSON string.");
-        assertEquals("1", completionData.path("assessmentSchemaVersion").asText());
+        assertEquals("2", completionData.path("assessmentSchemaVersion").asText());
         assertTrue(completionData.path("assessment").isObject());
         assertEquals(
                 "Washer stops during the wash cycle.",
