@@ -29,6 +29,9 @@ jobs:
       GROQ_CHAT_MODEL: openai/gpt-oss-120b
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
+      # Keep JDBC startup parameters portable across the self-hosted runner's
+      # local timezone and the Linux PostgreSQL container's timezone database.
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=UTC"
 
     steps:
       - name: Checkout repository
