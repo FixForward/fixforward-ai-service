@@ -68,7 +68,9 @@ jobs:
 
           $ready = $false
           for ($i = 0; $i -lt 30; $i++) {
-            docker exec fixforward-ai-ci-rabbitmq rabbitmq-diagnostics -q ping
+            # Run the Erlang CLI as the same user as the broker. Running docker exec
+            # as root can create a root-owned .erlang.cookie before RabbitMQ does.
+            docker exec --user rabbitmq fixforward-ai-ci-rabbitmq rabbitmq-diagnostics -q ping
             if ($LASTEXITCODE -eq 0) { $ready = $true; break }
             Start-Sleep -Seconds 2
           }
