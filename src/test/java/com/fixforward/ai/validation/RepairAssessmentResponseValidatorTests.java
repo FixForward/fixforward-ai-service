@@ -69,7 +69,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.7"),
-                "The appliance model is not known.");
+                "The appliance model is not known.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -88,7 +90,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("1.01"),
-                "Insufficient information was provided.");
+                "Insufficient information was provided.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -112,7 +116,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -131,7 +137,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -150,7 +158,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -232,7 +242,9 @@ class RepairAssessmentResponseValidatorTests {
                 List.of(),
                 List.of(),
                 new BigDecimal("0.6"),
-                "The actual cause has not been confirmed.");
+                "The actual cause has not been confirmed.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
 
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
@@ -260,6 +272,8 @@ class RepairAssessmentResponseValidatorTests {
                 List.of("Arrange a qualified inspection if the issue continues."),
                 List.of(),
                 new BigDecimal("0.65"),
-                "The appliance model and inspection findings are not available.");
+                "The appliance model and inspection findings are not available.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
     }
 }
