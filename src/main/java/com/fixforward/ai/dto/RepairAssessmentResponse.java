@@ -15,7 +15,7 @@ import java.util.UUID;
 public record RepairAssessmentResponse(
         @NotNull UUID aiTaskId,
         @NotNull UUID repairRequestId,
-        @NotBlank @Pattern(regexp = "1") String schemaVersion,
+        @NotBlank @Pattern(regexp = "2") String schemaVersion,
         @NotNull Instant generatedAt,
         @NotNull @Valid RepairAssessmentFields assessment) {
 }
