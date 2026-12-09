@@ -133,7 +133,16 @@ The Document Service supplies OCR text through the agreed API contract.
 
 AI-extracted information is not automatically treated as customer-confirmed data.
 
-## 6. Repair assessment events
+## 6. Repair assessment contract v2
+
+The persisted repair assessment DTO now uses `assessmentSchemaVersion: "2"`. In addition to the customer-facing advisory fields, it contains:
+
+- `faultCategory`: one of `APPLIANCE_DIAGNOSTICS`, `ELECTRICAL`, `PLUMBING`, `REFRIGERATION`, `HVAC`, `MECHANICAL`, `ELECTRONICS`, `GAS_APPLIANCE`, `OTHER`, or `UNKNOWN`.
+- `requiredSkills`: one to eight concise provider-matchable skill labels. These labels must use the skill names registered by providers for technicians; they are matching keys, not prose.
+
+The RabbitMQ envelope and routing key remain v1; `assessmentSchemaVersion` independently versions the embedded assessment. Repair Request Service rejects unsupported assessment schema versions before publishing matching readiness. Older schema-v1 assessments do not contain matching fields and must not be treated as matching-ready.
+
+## 7. Repair assessment events
 
 The AI Service publishes assessment lifecycle events through
 the transactional outbox.
@@ -259,7 +268,7 @@ This inbound event consumer does not create a public repair-assessment
 REST endpoint. The outbound assessment event publisher and inbound
 repair-request consumer are separate messaging responsibilities.
 
-## 7. AI usage logging
+## 8. AI usage logging
 
 AI usage metadata is persisted in the `ai_usage_logs` table.
 
@@ -302,7 +311,7 @@ Attempt tracking represents application-level model invocations.
 It does not independently record every internal HTTP retry
 performed inside the model client.
 
-## 8. Database migrations
+## 9. Database migrations
 
 Flyway manages the AI Service schema.
 
@@ -312,7 +321,7 @@ V6 creates AI usage logging; V7 extends the allowed operation types with `QUOTAT
 Hibernate uses `ddl-auto=validate`; schema evolution is handled
 through Flyway migrations.
 
-## 9. Docker configuration
+## 10. Docker configuration
 
 The repository contains a multi-stage Dockerfile.
 
@@ -328,7 +337,7 @@ The container:
 
 The `.env` file must not be copied into the Docker image.
 
-## 10. GitHub Actions CI
+## 11. GitHub Actions CI
 
 The existing workflow is:
 
@@ -346,7 +355,7 @@ It does not publish the image to a container registry.
 Local Docker build and smoke testing have been performed.
 Remote GitHub Actions execution is not claimed by this documentation.
 
-## 11. Local development
+## 12. Local development
 
 Use `.env.example` as the local configuration reference.
 
@@ -369,7 +378,7 @@ Build the Docker image:
 docker build --tag fixforward-ai-service:local .
 ```
 
-## 12. Outstanding integration decisions
+## 13. Outstanding integration decisions
 
 The following joint integration items must not be treated as finalized:
 
@@ -383,7 +392,7 @@ The following joint integration items must not be treated as finalized:
 This document records the current AI Service implementation.
 It does not replace the jointly approved cross-service contracts.
 
-## 13. Quotation analysis API
+## 14. Quotation analysis API
 
 The Quotation Service integration is documented in [QUOTATION-ANALYSIS.md](QUOTATION-ANALYSIS.md).
 
