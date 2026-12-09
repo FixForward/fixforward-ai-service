@@ -63,7 +63,7 @@ jobs:
         run: |
           docker rm -f fixforward-ai-ci-rabbitmq 2>$null
           if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI RabbitMQ container to remove." }
-          docker run -d --name fixforward-ai-ci-rabbitmq -e RABBITMQ_DEFAULT_USER=ci_test_user -e RABBITMQ_DEFAULT_PASS=ci_test_password -p 127.0.0.1::5672 rabbitmq:4
+          docker run -d --name fixforward-ai-ci-rabbitmq --tmpfs /var/lib/rabbitmq:rw,exec,nosuid,size=128m,uid=999,gid=999,mode=0700 -e RABBITMQ_ERLANG_COOKIE=fixforward_ci_erlang_cookie -e RABBITMQ_DEFAULT_USER=ci_test_user -e RABBITMQ_DEFAULT_PASS=ci_test_password -p 127.0.0.1::5672 rabbitmq:3.13-alpine
           if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated CI RabbitMQ container." }
 
           $ready = $false
