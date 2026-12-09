@@ -36,6 +36,7 @@ jobs:
 
       - name: Start PostgreSQL for integration tests
         run: |
+          docker rm -f fixforward-ai-ci-postgres 2>$null
           docker run -d --name fixforward-ai-ci-postgres -e POSTGRES_DB=fixforward_ai_db -e POSTGRES_USER=fixforward_ai_user -e POSTGRES_PASSWORD=ci_test_password -p 5432:5432 postgres:17
           $ready = $false
           for ($i = 0; $i -lt 30; $i++) {
@@ -46,7 +47,7 @@ jobs:
           if (-not $ready) { docker logs fixforward-ai-ci-postgres; throw "PostgreSQL did not become ready." }
 
       - name: Set up Java 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
