@@ -38,7 +38,7 @@ class RepairAssessmentPromptServiceTests {
         assertTrue(prompt.contains("recommendedNextSteps"));
         assertTrue(prompt.contains("safetyWarnings"));
         assertTrue(prompt.contains("confidence"));
-        assertTrue(prompt.contains("uncertaintyNotes"));\n        assertTrue(prompt.contains("faultCategory"));\n        assertTrue(prompt.contains("requiredSkills"));\n        assertTrue(prompt.contains("provider skill names"));
+        assertTrue(prompt.contains("uncertaintyNotes"));\n        assertTrue(prompt.contains("faultCategory"));\n        assertTrue(prompt.contains("requiredSkills"));\n        assertTrue(prompt.contains("skill names providers register"));
     }
 
     @Test
