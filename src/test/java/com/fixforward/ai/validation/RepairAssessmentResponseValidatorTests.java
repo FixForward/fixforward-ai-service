@@ -209,7 +209,7 @@ class RepairAssessmentResponseValidatorTests {
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                "1",
+                "2",
                 Instant.parse("2026-12-04T00:00:00Z"),
                 validFields());
 
@@ -221,7 +221,7 @@ class RepairAssessmentResponseValidatorTests {
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                "2",
+                "3",
                 Instant.parse("2026-12-04T00:00:00Z"),
                 validFields());
 
@@ -249,7 +249,7 @@ class RepairAssessmentResponseValidatorTests {
         RepairAssessmentResponse response = new RepairAssessmentResponse(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                "1",
+                "2",
                 Instant.parse("2026-12-04T00:00:00Z"),
                 invalid);
 
