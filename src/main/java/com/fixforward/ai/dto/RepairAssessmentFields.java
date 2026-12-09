@@ -56,12 +56,9 @@ public record RepairAssessmentFields(
 
         @NotBlank @Size(max = 2000) String uncertaintyNotes,
 
-        @NotBlank
         @Pattern(regexp = "APPLIANCE_DIAGNOSTICS|ELECTRICAL|PLUMBING|REFRIGERATION|HVAC|MECHANICAL|ELECTRONICS|GAS_APPLIANCE|OTHER|UNKNOWN")
         String faultCategory,
 
-        @NotNull
-        @NotEmpty
         @Size(max = 8)
         List<@NotBlank @Size(max = 100) String> requiredSkills) {
 }
