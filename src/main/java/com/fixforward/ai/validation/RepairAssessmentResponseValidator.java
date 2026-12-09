@@ -55,5 +55,14 @@ public class RepairAssessmentResponseValidator {
             throw new IllegalArgumentException(
                     "Repair assessment response failed validation.");
         }
+
+        if ("2".equals(response.schemaVersion())) {
+            RepairAssessmentFields fields = response.assessment();
+            if (fields.faultCategory() == null || fields.faultCategory().isBlank()
+                    || fields.requiredSkills() == null || fields.requiredSkills().isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Version 2 repair assessment requires fault category and required skills.");
+            }
+        }
     }
 }
