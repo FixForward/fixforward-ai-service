@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Start PostgreSQL for integration tests
-        shell: pwsh
+        shell: powershell
         run: |
           docker rm -f fixforward-ai-ci-postgres 2>$null
           if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI PostgreSQL container to remove." }
@@ -61,7 +61,7 @@ jobs:
           Write-Host "CI PostgreSQL is ready on an isolated host port."
 
       - name: Start RabbitMQ for integration tests
-        shell: pwsh
+        shell: powershell
         run: |
           docker rm -f fixforward-ai-ci-rabbitmq 2>$null
           if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI RabbitMQ container to remove." }
@@ -92,16 +92,16 @@ jobs:
           cache: maven
 
       - name: Build and run tests
-        shell: pwsh
+        shell: powershell
         run: .\mvnw.cmd --batch-mode --no-transfer-progress clean verify
 
       - name: Build Docker image
-        shell: pwsh
+        shell: powershell
         run: docker build --pull --tag fixforward-ai-service:ci .
 
       - name: Stop integration-test containers
         if: always()
-        shell: pwsh
+        shell: powershell
         run: |
           docker rm -f fixforward-ai-ci-rabbitmq 2>$null
           docker rm -f fixforward-ai-ci-postgres 2>$null
