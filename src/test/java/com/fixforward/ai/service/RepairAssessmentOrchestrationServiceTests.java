@@ -302,7 +302,9 @@ class RepairAssessmentOrchestrationServiceTests {
                 List.of("Arrange qualified inspection if the issue continues."),
                 List.of("Do not open the appliance or work on internal electrical components."),
                 new BigDecimal("0.70"),
-                "Possible causes are advisory and are not confirmed diagnoses.");
+                "Possible causes are advisory and are not confirmed diagnoses.",
+                "APPLIANCE_DIAGNOSTICS",
+                List.of("appliance diagnostics"));
     }
 
     private AiTask processingTask() {
