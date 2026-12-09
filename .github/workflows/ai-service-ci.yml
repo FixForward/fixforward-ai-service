@@ -29,11 +29,8 @@ jobs:
       GROQ_CHAT_MODEL: openai/gpt-oss-120b
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
-      # CI validates application and persistence behavior without requiring a live broker.
-      FIXFORWARD_AI_CONSUMER_LISTENER_AUTO_STARTUP: "false"
-      SPRING_RABBITMQ_DYNAMIC: "false"
-      # Keep JDBC startup parameters portable across the self-hosted runner's
-      # local timezone and the Linux PostgreSQL container's timezone database.
+      RABBITMQ_DEFAULT_USER: fixforward_ci
+      RABBITMQ_DEFAULT_PASS: ci_rabbit_password_not_for_production
       JAVA_TOOL_OPTIONS: "-Duser.timezone=UTC"
 
     steps:
@@ -62,6 +59,29 @@ jobs:
           "DB_URL=jdbc:postgresql://127.0.0.1:$port/fixforward_ai_db" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Host "CI PostgreSQL is ready on an isolated host port."
 
+      - name: Start RabbitMQ for integration tests
+        run: |
+          docker rm -f fixforward-ai-ci-rabbitmq 2>$null
+          if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI RabbitMQ container to remove." }
+          docker run -d --name fixforward-ai-ci-rabbitmq -e RABBITMQ_DEFAULT_USER=$env:RABBITMQ_DEFAULT_USER -e RABBITMQ_DEFAULT_PASS=$env:RABBITMQ_DEFAULT_PASS -p 127.0.0.1::5672 rabbitmq:4
+          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated CI RabbitMQ container." }
+
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            docker exec fixforward-ai-ci-rabbitmq rabbitmq-diagnostics -q ping
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) { docker logs fixforward-ai-ci-rabbitmq; throw "RabbitMQ did not become ready." }
+
+          $mapping = docker port fixforward-ai-ci-rabbitmq 5672/tcp
+          if ($LASTEXITCODE -ne 0 -or -not $mapping) { throw "Could not determine the isolated RabbitMQ host port." }
+          $port = ($mapping -split ':')[-1].Trim()
+          if (-not $port) { throw "Docker returned an invalid RabbitMQ host port." }
+          "RABBITMQ_HOST=127.0.0.1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RABBITMQ_PORT=$port" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "CI RabbitMQ is ready on an isolated host port."
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -70,11 +90,13 @@ jobs:
           cache: maven
 
       - name: Build and run tests
-        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean verify
+        run: .\\mvnw.cmd --batch-mode --no-transfer-progress clean verify
 
       - name: Build Docker image
         run: docker build --pull --tag fixforward-ai-service:ci .
 
-      - name: Stop PostgreSQL
+      - name: Stop integration-test containers
         if: always()
-        run: docker rm -f fixforward-ai-ci-postgres
+        run: |
+          docker rm -f fixforward-ai-ci-rabbitmq 2>$null
+          docker rm -f fixforward-ai-ci-postgres 2>$null
