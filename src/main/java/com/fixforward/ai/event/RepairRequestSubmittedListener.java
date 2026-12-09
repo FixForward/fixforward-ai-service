@@ -13,7 +13,8 @@ public class RepairRequestSubmittedListener {
         this.assessmentService = assessmentService;
     }
     @RabbitListener(queues = "${fixforward.ai.consumer.repair-request-submitted.queue}",
-            containerFactory = "rabbitListenerContainerFactory")
+            containerFactory = "rabbitListenerContainerFactory",
+            autoStartup = "${fixforward.ai.consumer.listener-auto-startup:true}")
     public void onRepairRequestSubmitted(RepairRequestSubmittedEvent event) {
         validate(event);
         StringBuilder reportedIssue = new StringBuilder(event.faultDetails().faultDescription().trim());
