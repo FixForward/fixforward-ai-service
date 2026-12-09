@@ -29,7 +29,7 @@ import java.util.UUID;
 @Service
 public class RepairAssessmentOrchestrationService {
 
-    private static final String SCHEMA_VERSION = "1";
+    private static final String SCHEMA_VERSION = "2";
     private static final String PROVIDER_ERROR_CODE = "AI_PROVIDER_ERROR";
     private static final String INVALID_RESPONSE_ERROR_CODE = "INVALID_AI_RESPONSE";
 
