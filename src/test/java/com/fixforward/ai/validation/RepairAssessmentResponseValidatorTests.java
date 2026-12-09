@@ -258,6 +258,31 @@ class RepairAssessmentResponseValidatorTests {
                 () -> validator.validateResponse(response));
     }
 
+    @Test
+    void acceptsLegacySchemaOneWithoutMatchingFieldsForHistoricalReads() {
+        RepairAssessmentResponse response = new RepairAssessmentResponse(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "1",
+                Instant.parse("2026-12-04T00:00:00Z"),
+                fieldsWithoutMatchingData());
+
+        assertDoesNotThrow(() -> validator.validateResponse(response));
+    }
+
+    @Test
+    void rejectsSchemaTwoWithoutMatchingFields() {
+        RepairAssessmentResponse response = new RepairAssessmentResponse(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "2",
+                Instant.parse("2026-12-04T00:00:00Z"),
+                fieldsWithoutMatchingData());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> validator.validateResponse(response));
+    }
+
     private RepairAssessmentFields fieldsWithoutMatchingData() {
         return new RepairAssessmentFields(
                 "The appliance is not draining water as expected.",
