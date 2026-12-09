@@ -83,7 +83,7 @@ class RepairAssessmentOrchestrationServiceTests {
         assertNotNull(response);
         assertEquals(AI_TASK_ID, response.aiTaskId());
         assertEquals(REPAIR_REQUEST_ID, response.repairRequestId());
-        assertEquals("1", response.schemaVersion());
+        assertEquals("2", response.schemaVersion());
         assertEquals(fields, response.assessment());
 
         verify(responseValidator).validateFields(fields);
