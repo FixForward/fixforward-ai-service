@@ -258,6 +258,22 @@ class RepairAssessmentResponseValidatorTests {
                 () -> validator.validateResponse(response));
     }
 
+    private RepairAssessmentFields fieldsWithoutMatchingData() {
+        return new RepairAssessmentFields(
+                "The appliance is not draining water as expected.",
+                List.of(),
+                "UNKNOWN",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new BigDecimal("0.5"),
+                "The available information is incomplete.",
+                null,
+                null);
+    }
+
     private RepairAssessmentFields validFields() {
         return new RepairAssessmentFields(
                 "The appliance is not draining water as expected.",
