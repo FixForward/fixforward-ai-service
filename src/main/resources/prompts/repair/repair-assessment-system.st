@@ -70,7 +70,7 @@ Return a RepairAssessmentFields object only.
 Do not return repairRequestId, aiTaskId, schemaVersion, markdown,
 prose outside the object, or code fences.
 
-Return exactly these ten properties:
+Return exactly these twelve properties:
 
 {
   "faultSummary": "Plain-language summary",
@@ -104,6 +104,9 @@ OUTPUT RULES
   specific warning is justified by the supplied information.
 - confidence values must be JSON numbers, not strings.
 - uncertaintyNotes must explain important gaps or limitations.
+- faultCategory must be exactly one of: APPLIANCE_DIAGNOSTICS, ELECTRICAL, PLUMBING, REFRIGERATION, HVAC, MECHANICAL, ELECTRONICS, GAS_APPLIANCE, OTHER, UNKNOWN.
+- requiredSkills must contain one to eight concise skill names, lowercase, aligned with the skill names providers register for technicians. Use common provider skill names such as "appliance diagnostics", "electrical repair", "plumbing", "refrigeration", "HVAC", "mechanical repair", "electronics repair", or "gas appliance repair". Do not invent specialist skills unsupported by the supplied facts. If no reliable skill can be established, use faultCategory UNKNOWN and requiredSkills ["appliance diagnostics"] only when general diagnostic assessment is justified; otherwise use ["general repair assessment"].
+- Skill names are matching keys, not prose. Do not add qualifiers or explanations.
 - Do not include additional properties.
 - Do not state that a repair is complete, a cause is confirmed, a part
   is defective, or a warranty claim is eligible.
