@@ -403,3 +403,13 @@ Accepts a quotation ID, repair request ID, currency, deterministic totals, and i
 The endpoint is protected by the same development-only X-Service-Token filter as document extraction. This is not production OAuth2. Quotation Service must authorize the customer/quotation before calling AI Service and must not forward customer JWTs.
 
 The operation is logged as QUOTATION_ANALYSIS; V7 extends the usage-log operation constraint. No prompt or quotation content is persisted in usage logs.
+
+## 15. Lifecycle explanation API
+
+### POST /api/v1/lifecycle-explanations
+
+Accepts a deterministic lifecycle assessment and its already-ranked options. It returns an advisory summary, recommendation, and disclaimer; it does not calculate option values or change the submitted ranking.
+
+The endpoint requires an Identity Service OAuth2 access token with the `lifecycle.explanation.write` scope and the configured internal-service audience. Lifecycle Service obtains this token using its dedicated client-credentials registration; customer access tokens are not forwarded to AI Service.
+
+The operation is recorded as `LIFECYCLE_EXPLANATION`. Usage logs contain operation metadata only, not the prompt or lifecycle data. The endpoint and OAuth2 scope are implemented, but deployment still requires the Identity Service client and matching issuer, audience, JWKS, and service URLs to be configured.
