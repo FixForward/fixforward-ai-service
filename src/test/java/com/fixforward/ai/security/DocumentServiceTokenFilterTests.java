@@ -50,6 +50,14 @@ class DocumentServiceTokenFilterTests {
     }
 
     @Test
+    void lifecycleExplanationEndpointRequiresInternalServiceToken() throws Exception {
+        String path = DocumentServiceTokenFilter.LIFECYCLE_EXPLANATION_ENDPOINT_PATH;
+        assertEquals(401, invoke("shared-token-value-long-enough-for-test", null, path).getStatus());
+        assertEquals(200, invoke("shared-token-value-long-enough-for-test",
+                "shared-token-value-long-enough-for-test", path).getStatus());
+    }
+
+    @Test
     void unrelatedEndpointsAreNotAffectedByThisFilter() throws Exception {
         assertEquals(200, invoke("shared-token-value-long-enough-for-test", null, "/actuator/health").getStatus());
     }
