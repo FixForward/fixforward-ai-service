@@ -20,8 +20,11 @@ public class RepairProgressAssistantController {
     public RepairProgressAssistantResponse ask(@PathVariable UUID repairJobId,
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody RepairProgressQuestionRequest request) {
         if (jwt == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Customer authentication is required.");
+        String userId = jwt.getClaimAsString("userId");
+        if (userId == null || userId.isBlank())
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A valid customer identity is required.");
         try {
-            return assistantService.answer(repairJobId, UUID.fromString(jwt.getClaimAsString("userId")), request.question());
+            return assistantService.answer(repairJobId, UUID.fromString(userId), request.question());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A valid customer identity is required.");
         }
