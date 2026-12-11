@@ -22,6 +22,7 @@ class RagAssistantServiceTests {
     private ChatClient.ChatClientRequestSpec requestSpec;
     private ChatClient.CallResponseSpec responseSpec;
     private RagAssistantService service;
+    private PromptVersionService promptVersions;
 
     @BeforeEach
     void setUp() {
@@ -29,7 +30,10 @@ class RagAssistantServiceTests {
         chatClient = mock(ChatClient.class);
         requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
         responseSpec = mock(ChatClient.CallResponseSpec.class);
-        service = new RagAssistantService(vectorStore, chatClient);
+        promptVersions = mock(PromptVersionService.class);
+        when(promptVersions.getActive("RAG_TECHNICAL_ASSISTANT")).thenReturn(
+                new PromptVersionService.VersionedPrompt("RAG_TECHNICAL_ASSISTANT", "v1", "system prompt"));
+        service = new RagAssistantService(vectorStore, chatClient, promptVersions);
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.system(anyString())).thenReturn(requestSpec);
         when(requestSpec.user(anyString())).thenReturn(requestSpec);

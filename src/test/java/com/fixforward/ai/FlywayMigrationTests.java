@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @SpringBootTest
 class FlywayMigrationTests {
     @Autowired private Flyway flyway;
-    @Test void latestMigrationIsAppliedAndCurrent() {
-        MigrationInfo current = flyway.info().current();
-        assertNotNull(current, "Flyway must report an applied current migration");
-        assertEquals("9", current.getVersion().getVersion());
+    @Test void latestMigrationIsAppliedAndCurrent(){
+        MigrationInfo current=flyway.info().current();
+        assertNotNull(current,"Flyway must report an applied current migration");
+        assertEquals("10",current.getVersion().getVersion());
     }
 }

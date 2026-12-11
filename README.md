@@ -310,3 +310,13 @@ Events are validated for type and schema version and persisted idempotently by `
 Endpoint: `POST /api/v1/repair-progress/{repairJobId}/ask` with `{"question":"What does the latest status mean?"}`.
 
 The assistant explains only recorded status transitions. Appointment details, technician identity, delay reasons and other fields are not inferred from this event contract.
+
+
+## R5.14-R5.17 — Conversation memory, maintenance guidance, prompt versions and evaluation
+
+- Customer conversations use Spring AI `MessageChatMemoryAdvisor` backed by the existing `conversations` and `conversation_messages` tables. Memory keys include both authenticated owner ID and conversation ID; reads, writes and clears enforce the owner scope.
+- `POST /api/v1/conversations` creates a customer-owned conversation. `POST /api/v1/conversations/{conversationId}/ask` uses the authenticated customer's conversation history.
+- `POST /api/v1/maintenance-recommendations/{productId}/ask` invokes a request-bound read-only tool that forwards the customer's JWT to Product Service and retrieves only maintenance, repair and inspection history. It cannot choose a different product ID.
+- Maintenance guidance is advisory. The prompt explicitly prohibits inventing manufacturer service intervals or dates.
+- Prompt versions are stored in `ai_prompt_templates`; each prompt key has at most one active version. Prompt version changes are database migrations, not silent edits to a running prompt.
+- RAG evaluation fixtures and tests exercise source citation coverage, refusal without evidence and private-record exclusion. They do not replace live model-quality evaluation.
