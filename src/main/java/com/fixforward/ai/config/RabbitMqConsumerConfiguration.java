@@ -72,4 +72,35 @@ public class RabbitMqConsumerConfiguration {
         factory.setAutoStartup(autoStartup);
         return factory;
     }
+    public static final String REPAIR_JOB_STATUS_ROUTING_KEY = "repair-job.status-changed.v1";
+    public static final String REPAIR_JOB_STATUS_DLQ_ROUTING_KEY = "ai-service.repair-job-status-changed.dead";
+
+    @Bean
+    public Queue repairJobStatusChangedQueue(
+            @Value("${fixforward.ai.consumer.repair-job-status-changed.queue}") String queueName) {
+        return QueueBuilder.durable(queueName)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .deadLetterRoutingKey(REPAIR_JOB_STATUS_DLQ_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding repairJobStatusChangedBinding(
+            @Qualifier("repairJobStatusChangedQueue") Queue queue,
+            @Qualifier("fixforwardEventsExchange") TopicExchange exchange) {
+        return BindingBuilder.bind(queue).to(exchange).with(REPAIR_JOB_STATUS_ROUTING_KEY);
+    }
+
+    @Bean
+    public Queue repairJobStatusChangedDeadLetterQueue(
+            @Value("${fixforward.ai.consumer.repair-job-status-changed.dlq}") String queueName) {
+        return QueueBuilder.durable(queueName).build();
+    }
+
+    @Bean
+    public Binding repairJobStatusChangedDeadLetterBinding(
+            @Qualifier("repairJobStatusChangedDeadLetterQueue") Queue queue,
+            @Qualifier("fixforwardEventsDeadLetterExchange") DirectExchange exchange) {
+        return BindingBuilder.bind(queue).to(exchange).with(REPAIR_JOB_STATUS_DLQ_ROUTING_KEY);
+    }
 }

@@ -552,3 +552,18 @@ Configuration:
 - `OPENAI_VISION_BASE_URL` (default `https://api.openai.com`)
 
 The vision API key is independent of `OPENAI_API_KEY` used for embeddings and the Groq key used for chat. CI mocks the provider and does not need a live key.
+
+
+## 19. R5.12-R5.13 — Repair progress assistant
+
+### Event consumer
+
+The AI Service consumes the Booking and Job Service `RepairJobStatusChanged` v1 event from `fixforward.events` using routing key `repair-job.status-changed.v1`. It validates `eventType`, `schemaVersion` and all required identifiers/status fields, then stores the event in `ai_repair_progress_events`. The primary key is `eventId`, so duplicate broker deliveries are idempotent. Invalid or unsupported events are rejected to the configured dead-letter queue after the shared bounded listener retry policy.
+
+The stored status event is an authoritative status-history snapshot, not a copy of the Booking Service database.
+
+### POST /api/v1/repair-progress/{repairJobId}/ask
+
+Requires a valid Identity-issued customer JWT with `ROLE_CUSTOMER`, matching issuer/audience, and a UUID `userId` claim. The query filters by both `repairJobId` and the authenticated customer ID. The model receives only matching status transitions. No matching records returns an ungrounded response without a model call.
+
+The assistant explains only recorded status transitions. It must not invent appointment times, technician names, completion dates, causes of delay, costs, or actions absent from the event stream. It does not replace Booking Service as the system of record.

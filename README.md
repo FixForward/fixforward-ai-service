@@ -294,3 +294,19 @@ The AI Service does not query Product Service's database. Configure `JWT_JWKS_UR
 - The result contains a candidate category, brand/model when visibly supported, confidence, visual evidence, alternatives and caveats.
 - The result always requires customer confirmation. Visual identification is not proof of serial number, ownership, authenticity, warranty or product registration.
 - Configure `OPENAI_VISION_API_KEY` and optionally `OPENAI_VISION_MODEL` (default `gpt-4o-mini`). The vision credential is separate from the embedding credential.
+
+
+## R5.12-R5.13 — Repair progress events and assistant
+
+The AI Service consumes the Booking and Job Service `RepairJobStatusChanged` v1 contract:
+- Exchange: `fixforward.events`
+- Routing key: `repair-job.status-changed.v1`
+- Queue: `fixforward.ai-service.repair-job-status-changed`
+- Dead-letter exchange: `fixforward.events.dlx`
+- Dead-letter queue: `fixforward.ai-service.repair-job-status-changed.dlq`
+
+Events are validated for type and schema version and persisted idempotently by `eventId`. The event stream stores the authoritative status transition, repair-job ID and customer ID. The customer progress assistant requires an Identity-issued customer JWT and queries by both the requested repair-job ID and authenticated `userId`; it never returns another customer's event history. If no matching status events exist, it does not call the model and returns an ungrounded response.
+
+Endpoint: `POST /api/v1/repair-progress/{repairJobId}/ask` with `{"question":"What does the latest status mean?"}`.
+
+The assistant explains only recorded status transitions. Appointment details, technician identity, delay reasons and other fields are not inferred from this event contract.
