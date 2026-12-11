@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
-class RepairJobStatusChangedRabbitMqIT {
+class RepairJobStatusChangedRabbitMqTests {
 
     @Autowired private RabbitTemplate rabbitTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
