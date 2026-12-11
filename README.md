@@ -273,3 +273,15 @@ docker compose -f compose.r5.yml up -d
 ```
 
 Set `OPENAI_API_KEY` in the ignored local `.env` file to enable live embeddings. Tests must use deterministic mocks and must not call external providers.
+
+
+## Local R5 container stack
+
+The repository includes `compose.r5.yml` for a local PostgreSQL/pgvector, RabbitMQ and AI Service stack. Copy `.env.example` to `.env`, fill the required local secrets, then run:
+
+```bash
+docker compose --env-file .env -f compose.r5.yml up --build -d
+docker compose --env-file .env -f compose.r5.yml ps
+```
+
+The PostgreSQL and RabbitMQ containers have health checks and persistent named volumes. The AI Service starts only after both dependencies are healthy. The stack binds published ports to loopback; it is for local development and integration testing, not production deployment. Stop it with `docker compose --env-file .env -f compose.r5.yml down`. Add `-v` only when you intentionally want to delete the local database and broker data.
