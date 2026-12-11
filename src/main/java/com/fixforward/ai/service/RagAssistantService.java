@@ -99,6 +99,16 @@ public class RagAssistantService {
                     new ArrayList<>(citations.values()),
                     false);
         }
-        return new RagAnswerResponse(answer.trim(), new ArrayList<>(citations.values()), true);
+
+        String normalizedAnswer = answer.trim();
+        boolean citesRetrievedSource = citations.values().stream()
+                .anyMatch(source -> normalizedAnswer.contains("[" + source.title() + "]"));
+        if (!citesRetrievedSource) {
+            return new RagAnswerResponse(
+                    "I could not verify a citation to the retrieved technical sources, so I cannot present this response as grounded.",
+                    new ArrayList<>(citations.values()),
+                    false);
+        }
+        return new RagAnswerResponse(normalizedAnswer, new ArrayList<>(citations.values()), true);
     }
 }
