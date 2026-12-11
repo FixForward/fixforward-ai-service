@@ -56,7 +56,7 @@ class RagAssistantServiceTests {
         assertEquals(1, result.sources().size());
         assertEquals(documentId, result.sources().get(0).documentId());
         assertTrue(result.answer().contains("[Safety manual]"));
-        verify(vectorStore).similaritySearch(argThat(request -> request.getTopK() == 3));
+        verify(vectorStore).similaritySearch(org.mockito.ArgumentMatchers.<SearchRequest>argThat(request -> request.getTopK() == 3));
     }
 
     @Test
