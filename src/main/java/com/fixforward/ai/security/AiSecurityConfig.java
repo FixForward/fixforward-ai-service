@@ -31,7 +31,7 @@ public class AiSecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/api/v1/product-passport/**").hasAuthority("ROLE_CUSTOMER")
+                        .requestMatchers("/api/v1/product-passport/**", "/api/v1/product-identification/**").hasAuthority("ROLE_CUSTOMER")
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
