@@ -7,7 +7,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,7 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest
@@ -32,13 +35,22 @@ class RagPgVectorEndToEndTests {
     private ChatClient.ChatClientRequestSpec requestSpec;
     private ChatClient.CallResponseSpec responseSpec;
     private UUID documentId;
+    private float[] vector;
 
     @BeforeEach
     void setUp() {
         documentId = UUID.randomUUID();
-        float[] vector = new float[1536];
+        vector = new float[1536];
         java.util.Arrays.fill(vector, 0.025f);
         when(embeddingModel.embed(anyString())).thenReturn(vector);
+        when(embeddingModel.call(any(EmbeddingRequest.class))).thenAnswer(invocation -> {
+            EmbeddingRequest request = invocation.getArgument(0);
+            java.util.List<Embedding> embeddings = java.util.stream.IntStream
+                    .range(0, request.getInstructions().size())
+                    .mapToObj(index -> new Embedding(vector, index))
+                    .toList();
+            return new EmbeddingResponse(embeddings);
+        });
 
         requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
         responseSpec = mock(ChatClient.CallResponseSpec.class);
