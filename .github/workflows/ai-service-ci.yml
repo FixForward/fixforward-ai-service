@@ -88,9 +88,13 @@ jobs:
 
           $ready = $false
           for ($i = 0; $i -lt 90; $i++) {
-            docker info --format "{{.OSType}}" 2>$null
-            if ($LASTEXITCODE -eq 0) {
-              $osType = docker info --format "{{.OSType}}"
+            # Merge native stderr into output. With PowerShell's native-command
+            # error preference enabled, redirecting to $null can terminate the
+            # step before the Docker daemon has time to start.
+            $dockerInfo = & docker info --format "{{.OSType}}" 2>&1
+            $dockerExit = $LASTEXITCODE
+            if ($dockerExit -eq 0) {
+              $osType = ($dockerInfo | Out-String).Trim()
               if ($osType -eq "linux") { $ready = $true; break }
             }
             Start-Sleep -Seconds 2
