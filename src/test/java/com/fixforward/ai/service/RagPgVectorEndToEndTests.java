@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest
+/** Exercises indexing, pgvector similarity retrieval and cited response with deterministic provider stubs. */
 class RagPgVectorEndToEndTests {
 
     @Autowired private KnowledgeDocumentIndexingService indexingService;
