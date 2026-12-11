@@ -288,7 +288,7 @@ The AI Service does not query Product Service's database. Configure `JWT_JWKS_UR
 
 ## R5.10-R5.11 — OpenAI Vision product identification
 
-- `POST /api/v1/product-identification` accepts an explicitly uploaded JPEG, PNG or WebP image (maximum 8 MB).
+- `POST /api/v1/product-identification` requires a customer JWT and accepts an explicitly uploaded JPEG, PNG or WebP image (maximum 8 MB).
 - Images are sent inline to the separately configured OpenAI Vision model. Arbitrary remote image URLs are not accepted, preventing server-side request forgery.
 - Uploaded image bytes are not persisted by this feature and are not logged.
 - The result contains a candidate category, brand/model when visibly supported, confidence, visual evidence, alternatives and caveats.

@@ -525,7 +525,7 @@ Unit tests cover diagnosis query construction, grounding propagation, fixed prod
 
 ### POST /api/v1/product-identification
 
-Content type: `multipart/form-data`.
+Content type: `multipart/form-data`. Requires a valid Identity-issued customer JWT with `ROLE_CUSTOMER`.
 
 Parts:
 - `image` (required): JPEG, PNG or WebP; maximum 8 MB.
