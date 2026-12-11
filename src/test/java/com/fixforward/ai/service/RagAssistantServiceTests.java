@@ -60,6 +60,26 @@ class RagAssistantServiceTests {
     }
 
     @Test
+    void refusesToMarkAnswerGroundedWhenItDoesNotCiteRetrievedSource() {
+        UUID documentId = UUID.randomUUID();
+        Document source = new Document(
+                UUID.randomUUID().toString(),
+                "Disconnect power before inspection.",
+                Map.of("documentId", documentId.toString(),
+                        "title", "Electrical safety",
+                        "sourceType", "SAFETY_BULLETIN",
+                        "sourceReference", "safety/1",
+                        "visibility", "PUBLIC_TECHNICAL"));
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(java.util.List.of(source));
+        when(responseSpec.content()).thenReturn("Always disconnect power first.");
+
+        var result = service.answer(new KnowledgeSearchRequest("What first?", 2));
+
+        assertFalse(result.grounded());
+        assertEquals(1, result.sources().size());
+    }
+
+    @Test
     void refusesToCallModelWhenNoRelevantSourceExists() {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(java.util.List.of());
 
