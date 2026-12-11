@@ -310,3 +310,15 @@ Events are validated for type and schema version and persisted idempotently by `
 Endpoint: `POST /api/v1/repair-progress/{repairJobId}/ask` with `{"question":"What does the latest status mean?"}`.
 
 The assistant explains only recorded status transitions. Appointment details, technician identity, delay reasons and other fields are not inferred from this event contract.
+
+
+## Local R5 container stack
+
+The repository includes `compose.r5.yml` for a local PostgreSQL/pgvector, RabbitMQ and AI Service stack. Copy `.env.example` to `.env`, fill the required local secrets, then run:
+
+```bash
+docker compose --env-file .env -f compose.r5.yml up --build -d
+docker compose --env-file .env -f compose.r5.yml ps
+```
+
+The PostgreSQL and RabbitMQ containers have health checks and persistent named volumes. The AI Service starts only after both dependencies are healthy. The stack binds published ports to loopback; it is for local development and integration testing, not production deployment. Stop it with `docker compose --env-file .env -f compose.r5.yml down`. Add `-v` only when you intentionally want to delete the local database and broker data.
