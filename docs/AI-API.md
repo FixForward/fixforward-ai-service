@@ -464,3 +464,58 @@ Both endpoints currently use the prototype `X-Service-Token` filter. This is not
 ### Verification boundary
 
 Unit tests mock `EmbeddingModel`, `VectorStore` and `ChatClient`; they do not make paid provider calls. Flyway integration verification requires a real pgvector-enabled PostgreSQL instance. CI builds the Docker image but does not publish or deploy it.
+
+
+## 16. R5.6 — AI-assisted fault diagnosis
+
+### POST /api/v1/fault-diagnoses
+
+Internal-only endpoint protected by `X-Service-Token`.
+
+Request fields: `repairRequestId`, `productCategory`, optional `productBrand` and `productModel`, `faultDescription`, optional `symptoms` (up to 12) and `errorCodes` (up to 12).
+
+The service builds a retrieval query from the submitted fault context and invokes the RAG assistant with up to six approved technical chunks. The response returns the diagnosis text, source citations, `grounded` and an explicit disclaimer that the result is preliminary and must be verified by a qualified technician. The model is instructed to describe only evidence-supported possible causes as hypotheses, not definitive diagnoses.
+
+## 17. R5.7-R5.9 — Tool Calling and Product Passport Assistant
+
+### POST /api/v1/product-passport/{productId}/ask
+
+Customer-authenticated endpoint. Requires:
+- RS256 JWT validated against Identity Service JWKS.
+- Matching issuer and `fixforward-api` audience (configurable).
+- `ROLE_CUSTOMER` in the JWT `roles` claim.
+- A UUID `userId` claim.
+
+Request body:
+
+```json
+{
+  "question": "What warranty information is recorded for this product?"
+}
+```
+
+The assistant registers a request-scoped Spring AI `@Tool` named `get_current_product_passport`. It accepts no model-supplied product ID. Its product ID is fixed from the authenticated request route, and it forwards the original customer JWT to Product Service:
+
+`GET {PRODUCT_SERVICE_BASE_URL}/api/products/{productId}/passport`
+
+Product Service validates the same customer JWT and checks that the product belongs to the authenticated `userId`. A guessed or unowned product ID therefore cannot be used to retrieve another customer's passport. The assistant refuses to return a grounded answer if the tool was not successfully invoked.
+
+Response fields: `productId`, `answer`, `productDataRetrieved`, `grounded` and `disclaimer`.
+
+### Security boundary
+
+- AI Service validates the customer JWT before tool invocation.
+- Product Service remains the source of truth for product ownership and returns only the requested owner's passport.
+- The model receives no arbitrary product-ID parameter.
+- Product descriptions and service-history text are treated as untrusted content.
+- The assistant cannot modify the passport, approve warranty claims or confirm a repair diagnosis.
+
+Configuration:
+- `JWT_JWKS_URI` (default `http://localhost:8080/oauth2/jwks`)
+- `JWT_ISSUER` (default `http://localhost:8080`)
+- `JWT_AUDIENCE` (default `fixforward-api`)
+- `PRODUCT_SERVICE_BASE_URL` (default `http://localhost:8082`)
+
+### Verification boundary
+
+Unit tests cover diagnosis query construction, grounding propagation, fixed product scope, customer-token forwarding and refusal when the tool is not called. A full end-to-end ownership test still requires Identity Service and Product Service with a valid customer token plus both an owned and an unowned product.

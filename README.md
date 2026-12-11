@@ -273,3 +273,14 @@ docker compose -f compose.r5.yml up -d
 ```
 
 Set `OPENAI_API_KEY` in the ignored local `.env` file to enable live embeddings. Tests must use deterministic mocks and must not call external providers.
+
+
+## R5.6-R5.9 — Fault diagnosis and authorized Product Passport tools
+
+- `POST /api/v1/fault-diagnoses` accepts repair-request fault details from an internal caller and reuses the approved technical RAG corpus. Responses include retrieved source citations, a grounding flag and a technician-verification disclaimer. The endpoint uses the internal service-token filter.
+- Spring AI tool calling is used for Product Passport retrieval.
+- `POST /api/v1/product-passport/{productId}/ask` requires a valid customer RS256 JWT with the `ROLE_CUSTOMER` authority, issuer and audience validated against Identity Service.
+- The request-scoped tool is bound to the product ID from the route and forwards the original customer bearer token to Product Service's existing `GET /api/products/{productId}/passport` endpoint. Product Service derives `userId` from the JWT and enforces ownership. The model cannot choose another product ID.
+- The assistant refuses to mark its response grounded unless the Product Passport tool was actually invoked successfully.
+
+The AI Service does not query Product Service's database. Configure `JWT_JWKS_URI`, `JWT_ISSUER`, `JWT_AUDIENCE` and `PRODUCT_SERVICE_BASE_URL` for the environment. This is a read-only assistant; it cannot update product records or approve warranty claims.
