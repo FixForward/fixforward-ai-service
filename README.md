@@ -294,3 +294,15 @@ The AI Service does not query Product Service's database. Configure `JWT_JWKS_UR
 - The result contains a candidate category, brand/model when visibly supported, confidence, visual evidence, alternatives and caveats.
 - The result always requires customer confirmation. Visual identification is not proof of serial number, ownership, authenticity, warranty or product registration.
 - Configure `OPENAI_VISION_API_KEY` and optionally `OPENAI_VISION_MODEL` (default `gpt-4o-mini`). The vision credential is separate from the embedding credential.
+
+
+## Local R5 container stack
+
+The repository includes `compose.r5.yml` for a local PostgreSQL/pgvector, RabbitMQ and AI Service stack. Copy `.env.example` to `.env`, fill the required local secrets, then run:
+
+```bash
+docker compose --env-file .env -f compose.r5.yml up --build -d
+docker compose --env-file .env -f compose.r5.yml ps
+```
+
+The PostgreSQL and RabbitMQ containers have health checks and persistent named volumes. The AI Service starts only after both dependencies are healthy. The stack binds published ports to loopback; it is for local development and integration testing, not production deployment. Stop it with `docker compose --env-file .env -f compose.r5.yml down`. Add `-v` only when you intentionally want to delete the local database and broker data.
