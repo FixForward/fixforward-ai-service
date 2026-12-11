@@ -1,0 +1,81 @@
+package com.fixforward.ai.service;
+
+import com.fixforward.ai.dto.KnowledgeDocumentRequest;
+import com.fixforward.ai.dto.KnowledgeSearchRequest;
+import com.fixforward.ai.dto.KnowledgeSourceType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+@SpringBootTest
+class RagPgVectorEndToEndTests {
+
+    @Autowired private KnowledgeDocumentIndexingService indexingService;
+    @Autowired private RagAssistantService ragAssistantService;
+    @Autowired private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean private EmbeddingModel embeddingModel;
+    @MockitoBean private ChatClient chatClient;
+
+    private ChatClient.ChatClientRequestSpec requestSpec;
+    private ChatClient.CallResponseSpec responseSpec;
+    private UUID documentId;
+
+    @BeforeEach
+    void setUp() {
+        documentId = UUID.randomUUID();
+        float[] vector = new float[1536];
+        java.util.Arrays.fill(vector, 0.025f);
+        when(embeddingModel.embed(anyString())).thenReturn(vector);
+
+        requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
+        responseSpec = mock(ChatClient.CallResponseSpec.class);
+        when(chatClient.prompt()).thenReturn(requestSpec);
+        when(requestSpec.system(anyString())).thenReturn(requestSpec);
+        when(requestSpec.user(anyString())).thenReturn(requestSpec);
+        when(requestSpec.call()).thenReturn(responseSpec);
+        when(responseSpec.content()).thenReturn(
+                "Disconnect the appliance from power before inspecting its supply cable. [Electrical safety manual]");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        if (documentId != null) {
+            jdbcTemplate.update("DELETE FROM vector_store WHERE metadata ->> 'documentId' = ?", documentId.toString());
+            jdbcTemplate.update("DELETE FROM ai_knowledge_documents WHERE document_id = ?", documentId);
+        }
+    }
+
+    @Test
+    void indexesIntoRealPgVectorRetrievesAndProducesCitedAnswer() {
+        var indexed = indexingService.index(new KnowledgeDocumentRequest(
+                documentId,
+                "Electrical safety manual",
+                KnowledgeSourceType.SAFETY_BULLETIN,
+                "safety/manual-001",
+                "Disconnect the appliance from power before inspecting the supply cable. "
+                        + "Never handle damaged electrical insulation while the appliance is connected."));
+
+        assertEquals(1, indexed.indexedChunks());
+
+        var answer = ragAssistantService.answer(
+                new KnowledgeSearchRequest("What should I do before inspecting a damaged cable?", 3));
+
+        assertTrue(answer.grounded());
+        assertEquals(1, answer.sources().size());
+        assertEquals(documentId, answer.sources().getFirst().documentId());
+        assertTrue(answer.answer().contains("[Electrical safety manual]"));
+    }
+}
