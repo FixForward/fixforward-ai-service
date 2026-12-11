@@ -17,12 +17,14 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Java 21 Build and Tests
-    runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 30
+    name: Java 21 Build, PostgreSQL, RabbitMQ and Docker
+    # GitHub-hosted Linux runners provide a clean Docker engine for each run.
+    # This avoids depending on a Windows self-hosted runner's Docker Desktop
+    # daemon being online or logged in.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
 
     env:
-      DB_URL: jdbc:postgresql://localhost:5432/fixforward_ai_db
       DB_USERNAME: fixforward_ai_user
       DB_PASSWORD: ci_test_password
       GROQ_API_KEY: ""
@@ -38,51 +40,70 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Start PostgreSQL for integration tests
-        shell: powershell
+        shell: bash
         run: |
-          docker rm -f fixforward-ai-ci-postgres 2>$null
-          if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI PostgreSQL container to remove." }
-          docker run -d --name fixforward-ai-ci-postgres -e POSTGRES_DB=fixforward_ai_db -e POSTGRES_USER=fixforward_ai_user -e POSTGRES_PASSWORD=ci_test_password -p 127.0.0.1::5432 postgres:17
-          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated CI PostgreSQL container." }
+          docker rm -f fixforward-ai-ci-postgres >/dev/null 2>&1 || true
+          docker run -d --name fixforward-ai-ci-postgres \
+            -e POSTGRES_DB=fixforward_ai_db \
+            -e POSTGRES_USER="$DB_USERNAME" \
+            -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+            -p 127.0.0.1::5432 postgres:17
 
-          $ready = $false
-          for ($i = 0; $i -lt 30; $i++) {
-            docker exec fixforward-ai-ci-postgres pg_isready -U fixforward_ai_user -d fixforward_ai_db
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) { docker logs fixforward-ai-ci-postgres; throw "PostgreSQL did not become ready." }
+          ready=false
+          for _ in $(seq 1 30); do
+            if docker exec fixforward-ai-ci-postgres pg_isready -U "$DB_USERNAME" -d fixforward_ai_db; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            docker logs fixforward-ai-ci-postgres
+            echo "PostgreSQL did not become ready." >&2
+            exit 1
+          fi
 
-          $mapping = docker port fixforward-ai-ci-postgres 5432/tcp
-          if ($LASTEXITCODE -ne 0 -or -not $mapping) { throw "Could not determine the isolated PostgreSQL host port." }
-          $port = ($mapping -split ':')[-1].Trim()
-          if (-not $port) { throw "Docker returned an invalid PostgreSQL host port." }
-          "DB_URL=jdbc:postgresql://127.0.0.1:$port/fixforward_ai_db" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "CI PostgreSQL is ready on an isolated host port."
+          mapping="$(docker port fixforward-ai-ci-postgres 5432/tcp)"
+          port="${mapping##*:}"
+          if [ -z "$port" ]; then
+            echo "Could not determine the isolated PostgreSQL host port." >&2
+            exit 1
+          fi
+          echo "DB_URL=jdbc:postgresql://127.0.0.1:$port/fixforward_ai_db" >> "$GITHUB_ENV"
 
       - name: Start RabbitMQ for integration tests
-        shell: powershell
+        shell: bash
         run: |
-          docker rm -f fixforward-ai-ci-rabbitmq 2>$null
-          if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI RabbitMQ container to remove." }
-          docker run -d --name fixforward-ai-ci-rabbitmq -e RABBITMQ_DEFAULT_USER=$env:RABBITMQ_DEFAULT_USER -e RABBITMQ_DEFAULT_PASS=$env:RABBITMQ_DEFAULT_PASS -p 127.0.0.1::5672 rabbitmq:4
-          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated CI RabbitMQ container." }
+          docker rm -f fixforward-ai-ci-rabbitmq >/dev/null 2>&1 || true
+          docker run -d --name fixforward-ai-ci-rabbitmq \
+            -e RABBITMQ_DEFAULT_USER="$RABBITMQ_DEFAULT_USER" \
+            -e RABBITMQ_DEFAULT_PASS="$RABBITMQ_DEFAULT_PASS" \
+            -p 127.0.0.1::5672 rabbitmq:4
 
-          $ready = $false
-          for ($i = 0; $i -lt 30; $i++) {
-            docker exec --user rabbitmq fixforward-ai-ci-rabbitmq rabbitmq-diagnostics -q ping
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) { docker logs fixforward-ai-ci-rabbitmq; throw "RabbitMQ did not become ready." }
+          ready=false
+          for _ in $(seq 1 30); do
+            if docker exec --user rabbitmq fixforward-ai-ci-rabbitmq rabbitmq-diagnostics -q ping; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            docker logs fixforward-ai-ci-rabbitmq
+            echo "RabbitMQ did not become ready." >&2
+            exit 1
+          fi
 
-          $mapping = docker port fixforward-ai-ci-rabbitmq 5672/tcp
-          if ($LASTEXITCODE -ne 0 -or -not $mapping) { throw "Could not determine the isolated RabbitMQ host port." }
-          $port = ($mapping -split ':')[-1].Trim()
-          if (-not $port) { throw "Docker returned an invalid RabbitMQ host port." }
-          "RABBITMQ_HOST=127.0.0.1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "RABBITMQ_PORT=$port" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "CI RabbitMQ is ready on an isolated host port."
+          mapping="$(docker port fixforward-ai-ci-rabbitmq 5672/tcp)"
+          port="${mapping##*:}"
+          if [ -z "$port" ]; then
+            echo "Could not determine the isolated RabbitMQ host port." >&2
+            exit 1
+          fi
+          {
+            echo "RABBITMQ_HOST=127.0.0.1"
+            echo "RABBITMQ_PORT=$port"
+          } >> "$GITHUB_ENV"
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -92,16 +113,18 @@ jobs:
           cache: maven
 
       - name: Build and run tests
-        shell: powershell
-        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean verify
+        shell: bash
+        run: |
+          chmod +x ./mvnw
+          ./mvnw --batch-mode --no-transfer-progress clean verify
 
       - name: Build Docker image
-        shell: powershell
+        shell: bash
         run: docker build --pull --tag fixforward-ai-service:ci .
 
       - name: Stop integration-test containers
         if: always()
-        shell: powershell
+        shell: bash
         run: |
-          docker rm -f fixforward-ai-ci-rabbitmq 2>$null
-          docker rm -f fixforward-ai-ci-postgres 2>$null
+          docker rm -f fixforward-ai-ci-rabbitmq >/dev/null 2>&1 || true
+          docker rm -f fixforward-ai-ci-postgres >/dev/null 2>&1 || true
