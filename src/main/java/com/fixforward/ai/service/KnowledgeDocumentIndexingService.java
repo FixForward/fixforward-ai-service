@@ -31,6 +31,7 @@ public class KnowledgeDocumentIndexingService {
 
     private static final int CHUNK_WORDS = 300;
     private static final int CHUNK_OVERLAP_WORDS = 40;
+    private static final int EMBEDDING_DIMENSIONS = 1536;
     private static final String VISIBILITY = "PUBLIC_TECHNICAL";
 
     private final VectorStore vectorStore;
@@ -59,9 +60,18 @@ public class KnowledgeDocumentIndexingService {
                 Integer.class,
                 request.documentId()).stream().findFirst().orElse(0);
 
+        List<float[]> embeddings = embeddingModel.embed(chunks);
+        if (embeddings == null || embeddings.size() != chunks.size()) {
+            throw new IllegalStateException("Embedding provider returned an incomplete batch.");
+        }
+
         List<EmbeddedDocument> entries = new ArrayList<>(chunks.size());
         for (int index = 0; index < chunks.size(); index++) {
             String chunk = chunks.get(index);
+            float[] embedding = embeddings.get(index);
+            if (embedding == null || embedding.length != EMBEDDING_DIMENSIONS) {
+                throw new IllegalStateException("Embedding dimension does not match the pgvector schema.");
+            }
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("documentId", request.documentId().toString());
             metadata.put("title", request.title());
@@ -73,7 +83,6 @@ public class KnowledgeDocumentIndexingService {
             String stableId = UUID.nameUUIDFromBytes(
                     (request.documentId() + ":" + index).getBytes(StandardCharsets.UTF_8)).toString();
             Document document = new Document(stableId, chunk, metadata);
-            float[] embedding = embeddingModel.embed(chunk);
             entries.add(new EmbeddedDocument(document, embedding));
         }
 
