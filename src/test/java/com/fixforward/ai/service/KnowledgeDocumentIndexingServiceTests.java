@@ -72,7 +72,7 @@ class KnowledgeDocumentIndexingServiceTests {
                 "One two three four five six."));
 
         assertEquals(1, response.indexedChunks());
-        verify(vectorStore).delete(argThat(ids -> ids.size() == 2));
+        verify(vectorStore).delete(org.mockito.ArgumentMatchers.<List<String>>argThat(ids -> ids.size() == 2));
     }
 
     @Test
