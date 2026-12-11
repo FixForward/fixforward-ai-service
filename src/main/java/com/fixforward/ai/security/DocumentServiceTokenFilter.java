@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Protects internal Document Service and Quotation Service endpoints with the
- * prototype shared service identity. This filter is not production OAuth2.
+ * Prototype shared-token protection for internal service endpoints.
+ * This is local-development authentication, not production OAuth2.
  */
 @Component
 public class DocumentServiceTokenFilter extends OncePerRequestFilter {
@@ -24,9 +24,15 @@ public class DocumentServiceTokenFilter extends OncePerRequestFilter {
     public static final String ENDPOINT_PATH = "/api/v1/document-extractions";
     public static final String QUOTATION_ANALYSIS_ENDPOINT_PATH = "/api/v1/quotation-analyses";
     public static final String LIFECYCLE_EXPLANATION_ENDPOINT_PATH = "/api/v1/lifecycle-explanations";
+    public static final String KNOWLEDGE_DOCUMENTS_ENDPOINT_PATH = "/api/v1/knowledge-documents";
+    public static final String KNOWLEDGE_ASSISTANT_ENDPOINT_PATH = "/api/v1/knowledge-assistant/ask";
     public static final String TOKEN_HEADER = "X-Service-Token";
     private static final Set<String> INTERNAL_ENDPOINTS = Set.of(
-            ENDPOINT_PATH, QUOTATION_ANALYSIS_ENDPOINT_PATH, LIFECYCLE_EXPLANATION_ENDPOINT_PATH);
+            ENDPOINT_PATH,
+            QUOTATION_ANALYSIS_ENDPOINT_PATH,
+            LIFECYCLE_EXPLANATION_ENDPOINT_PATH,
+            KNOWLEDGE_DOCUMENTS_ENDPOINT_PATH,
+            KNOWLEDGE_ASSISTANT_ENDPOINT_PATH);
 
     private final String expectedToken;
 

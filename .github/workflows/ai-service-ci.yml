@@ -19,7 +19,7 @@ jobs:
   build-and-test:
     name: Java 21 Build and Tests
     runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     env:
       DB_URL: jdbc:postgresql://localhost:5432/fixforward_ai_db
@@ -27,6 +27,8 @@ jobs:
       DB_PASSWORD: ci_test_password
       GROQ_API_KEY: ""
       GROQ_CHAT_MODEL: openai/gpt-oss-120b
+      OPENAI_API_KEY: ""
+      OPENAI_EMBEDDING_MODEL: text-embedding-3-small
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
       RABBITMQ_DEFAULT_USER: fixforward_ci
@@ -37,13 +39,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Start PostgreSQL for integration tests
+      - name: Start PostgreSQL with pgvector for integration tests
         shell: powershell
         run: |
           docker rm -f fixforward-ai-ci-postgres 2>$null
           if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI PostgreSQL container to remove." }
-          docker run -d --name fixforward-ai-ci-postgres -e POSTGRES_DB=fixforward_ai_db -e POSTGRES_USER=fixforward_ai_user -e POSTGRES_PASSWORD=ci_test_password -p 127.0.0.1::5432 postgres:17
-          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated CI PostgreSQL container." }
+          docker run -d --name fixforward-ai-ci-postgres -e POSTGRES_DB=fixforward_ai_db -e POSTGRES_USER=fixforward_ai_user -e POSTGRES_PASSWORD=ci_test_password -p 127.0.0.1::5432 pgvector/pgvector:pg17
+          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated pgvector PostgreSQL container." }
 
           $ready = $false
           for ($i = 0; $i -lt 30; $i++) {
@@ -58,7 +60,7 @@ jobs:
           $port = ($mapping -split ':')[-1].Trim()
           if (-not $port) { throw "Docker returned an invalid PostgreSQL host port." }
           "DB_URL=jdbc:postgresql://127.0.0.1:$port/fixforward_ai_db" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "CI PostgreSQL is ready on an isolated host port."
+          Write-Host "CI pgvector PostgreSQL is ready on an isolated host port."
 
       - name: Start RabbitMQ for integration tests
         shell: powershell
