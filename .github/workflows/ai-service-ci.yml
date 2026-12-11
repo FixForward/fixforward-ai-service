@@ -91,8 +91,16 @@ jobs:
             # Merge native stderr into output. With PowerShell's native-command
             # error preference enabled, redirecting to $null can terminate the
             # step before the Docker daemon has time to start.
-            $dockerInfo = & docker info --format "{{.OSType}}" 2>&1
-            $dockerExit = $LASTEXITCODE
+            $previousPreference = $ErrorActionPreference
+            try {
+              # Docker reports a missing daemon on stderr during normal startup.
+              # Keep that probe non-terminating so the retry loop can continue.
+              $ErrorActionPreference = "Continue"
+              $dockerInfo = & docker info --format "{{.OSType}}" 2>$null
+              $dockerExit = $LASTEXITCODE
+            } finally {
+              $ErrorActionPreference = $previousPreference
+            }
             if ($dockerExit -eq 0) {
               $osType = ($dockerInfo | Out-String).Trim()
               if ($osType -eq "linux") { $ready = $true; break }
