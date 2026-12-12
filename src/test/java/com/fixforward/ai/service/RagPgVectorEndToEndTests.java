@@ -44,6 +44,11 @@ class RagPgVectorEndToEndTests {
         vector = new float[1536];
         java.util.Arrays.fill(vector, 0.025f);
         when(embeddingModel.embed(anyString())).thenReturn(vector);
+        // The indexing service invokes the batch API; mock one vector per input chunk.
+        when(embeddingModel.embed(anyList())).thenAnswer(invocation -> {
+            java.util.List<String> texts = invocation.getArgument(0);
+            return texts.stream().map(ignored -> vector.clone()).toList();
+        });
         when(embeddingModel.call(any(EmbeddingRequest.class))).thenAnswer(invocation -> {
             EmbeddingRequest request = invocation.getArgument(0);
             java.util.List<Embedding> embeddings = java.util.stream.IntStream
