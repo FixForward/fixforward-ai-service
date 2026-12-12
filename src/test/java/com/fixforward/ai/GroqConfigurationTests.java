@@ -1,6 +1,7 @@
 package com.fixforward.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.InputStream;
@@ -8,17 +9,22 @@ import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 
-class GroqConfigurationTests {
+class OpenAiConfigurationTests {
     @Test
     void usesTheOfficialOpenAiEndpointByDefault() throws Exception {
         Properties properties = loadApplicationProperties();
-        org.junit.jupiter.api.Assertions.assertFalse(properties.containsKey("spring.ai.openai.base-url"));
+        assertFalse(properties.containsKey("spring.ai.openai.base-url"));
+        assertFalse(properties.containsKey("spring.ai.openai.chat.base-url"));
     }
 
     @Test
-    void resolvesApiKeyFromOpenAiEnvironmentVariable() throws Exception {
+    void resolvesChatAndEmbeddingKeysFromOpenAiEnvironmentVariable() throws Exception {
         Properties properties = loadApplicationProperties();
         assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.api-key"));
+        assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.chat.api-key"));
+        if (properties.containsKey("spring.ai.openai.embedding.api-key")) {
+            assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.embedding.api-key"));
+        }
     }
 
     @Test
