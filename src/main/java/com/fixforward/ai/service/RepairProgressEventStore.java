@@ -3,6 +3,7 @@ import com.fixforward.ai.event.RepairJobStatusChangedEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import java.sql.Timestamp;
 @Repository
 public class RepairProgressEventStore {
     private final JdbcTemplate jdbcTemplate;
@@ -18,6 +19,6 @@ public class RepairProgressEventStore {
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (event_id) DO NOTHING
                 """, event.eventId(), event.repairJobId(), event.bookingId(), event.customerId(),
-                event.previousStatus(), event.newStatus(), event.occurredAt());
+                event.previousStatus(), event.newStatus(), Timestamp.from(event.occurredAt()));
     }
 }
