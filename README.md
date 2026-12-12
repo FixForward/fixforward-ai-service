@@ -330,3 +330,8 @@ docker compose --env-file .env -f compose.r5.yml ps
 ```
 
 The PostgreSQL and RabbitMQ containers have health checks and persistent named volumes. The AI Service starts only after both dependencies are healthy. The stack binds published ports to loopback; it is for local development and integration testing, not production deployment. Stop it with `docker compose --env-file .env -f compose.r5.yml down`. Add `-v` only when you intentionally want to delete the local database and broker data.
+
+
+## Internal provider assessment summary (R9)
+
+Matching Service may call `GET /internal/v1/assessments/{assessmentId}/provider-summary?repairRequestId={id}` using an RS256 machine token with `SCOPE_matching.read`. The endpoint verifies that the assessment belongs to the supplied repair request and that the AI task is completed. It returns only validated assessment fields needed for provider review: fault summary, possible causes, urgency, troubleshooting guidance, recommended next steps, safety warnings, confidence, uncertainty notes, fault category and required skills. It does not return prompts, provider/model metadata, usage records or customer identity. Enable the internal resource server and configure the Identity JWKS URI, issuer and `fixforward-internal-services` audience.
