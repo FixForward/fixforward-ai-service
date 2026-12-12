@@ -36,8 +36,12 @@ class ProductPassportAssistantServiceTests {
         when(productServiceClient.getProductPassport(productId,token)).thenReturn(passport);
         when(responseSpec.content()).thenReturn("Your product passport records an active warranty.");
         AtomicReference<ProductPassportTool> captured=new AtomicReference<>();
-        doAnswer(inv->{captured.set((ProductPassportTool)((Object[])inv.getArgument(0))[0]);return requestSpec;})
-            .when(requestSpec).tools(any());
+        doAnswer(inv -> {
+            Object candidate = inv.getArguments()[0];
+            if (candidate instanceof Object[] tools) candidate = tools[0];
+            captured.set((ProductPassportTool) candidate);
+            return requestSpec;
+        }).when(requestSpec).tools(any());
         when(requestSpec.call()).thenAnswer(inv->{captured.get().getCurrentProductPassport();return responseSpec;});
         var result=new ProductPassportAssistantService(chatClient,productServiceClient,promptVersions)
             .answer(productId,userId,token,"What warranty is recorded?");
