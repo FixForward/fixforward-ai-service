@@ -37,6 +37,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+
+      - name: Verify Docker access from R5 runner
+        shell: powershell
+        run: |
+          whoami
+          $docker = Get-Command docker -ErrorAction Stop
+          Write-Host "Docker executable: $($docker.Source)"
+
+          docker context use desktop-linux
+          if ($LASTEXITCODE -ne 0) {
+            throw "Cannot select desktop-linux context"
+          }
+
+          docker info --format '{{.OSType}}'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Cannot access Docker daemon"
+          }
+
+          docker ps
+          if ($LASTEXITCODE -ne 0) {
+            throw "Docker ps failed"
+          }
+      
       - name: Start PostgreSQL for integration tests
         shell: powershell
         run: |
