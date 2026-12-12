@@ -47,7 +47,7 @@ R4.1 establishes the application foundation only. PostgreSQL and Flyway, Spring 
 ## OpenAI API configuration
 
 The AI service uses the official OpenAI API through Spring AI's OpenAI model starter.
-Configure `OPENAI_API_KEY` in the local, Git-ignored `.env` file and select the chat model with `OPENAI_CHAT_MODEL` (default: `gpt-4o-mini`). Chat and embeddings use the official OpenAI endpoint. Vision uses the separately configured `OPENAI_VISION_API_KEY` when the Vision feature is present.
+Configure `OPENAI_API_KEY` in the local, Git-ignored `.env` file and select the chat model with `OPENAI_CHAT_MODEL` (default: `gpt-4o-mini`). Chat and embeddings use the official OpenAI endpoint. Vision uses the separately configured `OPENAI_VISION_API_KEY`.
 Never commit `.env`, print API keys, or include credentials in logs. Offline tests do not make live API calls.
 
 <!-- R4.5 CHATCLIENT -->
@@ -282,6 +282,16 @@ Set `OPENAI_API_KEY` in the ignored local `.env` file to enable live embeddings.
 - The assistant refuses to mark its response grounded unless the Product Passport tool was actually invoked successfully.
 
 The AI Service does not query Product Service's database. Configure `JWT_JWKS_URI`, `JWT_ISSUER`, `JWT_AUDIENCE` and `PRODUCT_SERVICE_BASE_URL` for the environment. This is a read-only assistant; it cannot update product records or approve warranty claims.
+
+
+## R5.10-R5.11 — OpenAI Vision product identification
+
+- `POST /api/v1/product-identification` requires a customer JWT and accepts an explicitly uploaded JPEG, PNG or WebP image (maximum 8 MB).
+- Images are sent inline to the separately configured OpenAI Vision model. Arbitrary remote image URLs are not accepted, preventing server-side request forgery.
+- Uploaded image bytes are not persisted by this feature and are not logged.
+- The result contains a candidate category, brand/model when visibly supported, confidence, visual evidence, alternatives and caveats.
+- The result always requires customer confirmation. Visual identification is not proof of serial number, ownership, authenticity, warranty or product registration.
+- Configure `OPENAI_VISION_API_KEY` and optionally `OPENAI_VISION_MODEL` (default `gpt-4o-mini`). The vision credential is separate from the embedding credential.
 
 
 ## Local R5 container stack

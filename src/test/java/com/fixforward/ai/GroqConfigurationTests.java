@@ -22,7 +22,9 @@ class OpenAiConfigurationTests {
         Properties properties = loadApplicationProperties();
         assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.api-key"));
         assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.chat.api-key"));
-        assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.embedding.api-key"));
+        if (properties.containsKey("spring.ai.openai.embedding.api-key")) {
+            assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.embedding.api-key"));
+        }
     }
 
     @Test

@@ -519,3 +519,36 @@ Configuration:
 ### Verification boundary
 
 Unit tests cover diagnosis query construction, grounding propagation, fixed product scope, customer-token forwarding and refusal when the tool is not called. A full end-to-end ownership test still requires Identity Service and Product Service with a valid customer token plus both an owned and an unowned product.
+
+
+## 18. R5.10-R5.11 — OpenAI Vision and product identification
+
+### POST /api/v1/product-identification
+
+Content type: `multipart/form-data`. Requires a valid Identity-issued customer JWT with `ROLE_CUSTOMER`.
+
+Parts:
+- `image` (required): JPEG, PNG or WebP; maximum 8 MB.
+- `question` (optional): maximum 500 characters.
+
+The AI Service sends the uploaded bytes as a base64 data URL to OpenAI Chat Completions using the configured vision model. It does not accept a remote image URL and does not persist the image. The provider response is parsed as structured JSON and validated for a non-empty visual description and confidence in the inclusive range 0.0–1.0.
+
+Response fields:
+- `identification.category`
+- `identification.brand` and `identification.model` (may be null when not visibly supported)
+- `identification.confidence`
+- `identification.visualDescription`
+- `identification.visibleEvidence`
+- `identification.alternatives`
+- `identification.caveats`
+- `customerConfirmationRequired` (always true)
+- `disclaimer`
+
+The model is instructed not to guess serial numbers, ownership, warranty, authenticity, purchase date or hidden specifications. Customers must confirm the suggested category/brand/model before the result is used for product registration.
+
+Configuration:
+- `OPENAI_VISION_API_KEY` (required for live requests)
+- `OPENAI_VISION_MODEL` (default `gpt-4o-mini`)
+- `OPENAI_VISION_BASE_URL` (default `https://api.openai.com`)
+
+The vision API key is independent of `OPENAI_API_KEY` used for embeddings and the Groq key used for chat. CI mocks the provider and does not need a live key.
