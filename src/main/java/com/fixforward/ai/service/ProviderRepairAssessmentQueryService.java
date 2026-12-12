@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fixforward.ai.domain.entity.AiTaskStatus;
+import com.fixforward.ai.domain.enums.AiTaskStatus;
 import com.fixforward.ai.domain.entity.RepairAssessment;
 import com.fixforward.ai.dto.ProviderRepairAssessmentResponse;
 import com.fixforward.ai.dto.RepairAssessmentFields;
