@@ -38,135 +38,41 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Start or recover Docker Desktop Linux engine
+      - name: Ensure Docker Desktop Linux engine is running
         shell: powershell
         run: |
-          $ErrorActionPreference = "Stop"
-
-          $dockerCliCandidates = @(
-            "$env:ProgramFiles\Docker\Docker\resources\bin\docker.exe",
-            "$env:ProgramFiles\Docker\Docker\resources\bin\com.docker.cli.exe",
-            "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe",
-            "$env:LOCALAPPDATA\Programs\Docker\Docker\resources\bin\docker.exe",
-            'C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe'
-          )
-          $dockerCliCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
-            ForEach-Object {
-              Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe'
-            }
-          $dockerCli = $null
-          foreach ($candidate in $dockerCliCandidates) {
-            try {
-              if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                $dockerCli = $candidate
-                break
-              }
-            } catch {
-              Write-Host "Skipping inaccessible Docker CLI candidate: $candidate"
-            }
-          }
-          if (-not $dockerCli) {
-            throw "Docker CLI was not found for the runner service account. Install Docker Desktop system-wide or expose docker.exe on the service PATH."
-          }
-          $dockerBin = Split-Path -Parent $dockerCli
-          $env:Path = "$dockerBin;$env:Path"
-          $dockerBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          Write-Host "Using Docker CLI: $dockerCli"
-
-          $ready = $false
-          try {
-            $existingOsType = (& $dockerCli info --format "{{.OSType}}" 2>$null | Out-String).Trim()
-            if ($LASTEXITCODE -eq 0 -and $existingOsType -eq "linux") {
-              $ready = $true
-              Write-Host "Docker Linux engine is already reachable through the named pipe."
-            }
-          } catch {
-            Write-Host "Docker daemon is not ready yet; checking startup options."
-          }
-
-          if (-not $ready) {
-            $dockerService = Get-Service -Name "com.docker.service" -ErrorAction SilentlyContinue
-            if ($dockerService -and $dockerService.Status -ne "Running") {
-              try {
-                Start-Service -Name "com.docker.service"
-                Write-Host "Started Docker Desktop service."
-              } catch {
-                Write-Host "Docker Desktop service could not be started by this runner identity: $($_.Exception.Message)"
+          $ErrorActionPreference = 'Continue'
+          $engineReady = $false
+          & docker info --format '{{.ServerVersion}}' 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) { $engineReady = $true }
+          if (-not $engineReady) {
+            $service = Get-Service -Name 'com.docker.service' -ErrorAction SilentlyContinue
+            if ($service -and $service.Status -ne 'Running') {
+              try { Start-Service -Name 'com.docker.service' -ErrorAction Stop } catch {
+                Write-Warning "Could not start Docker Desktop service automatically: $_"
               }
             }
-
-            foreach ($serviceName in @("WslService", "LxssManager")) {
-              $wslService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
-              if ($wslService -and $wslService.Status -ne "Running") {
-                try {
-                  Start-Service -Name $serviceName
-                  Write-Host "Started $serviceName."
-                } catch {
-                  Write-Host "$serviceName could not be started by this runner identity."
-                }
-              }
-            }
-
             $desktopCandidates = @(
               "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
-              "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe",
-              "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe",
-              'C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
+              "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe"
             )
-            $desktopCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
-              ForEach-Object {
-                Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
-              }
-            $desktopPath = $null
-            foreach ($candidate in $desktopCandidates) {
-              try {
-                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                  $desktopPath = $candidate
-                  break
-                }
-              } catch {
-                Write-Host "Skipping inaccessible Docker Desktop candidate: $candidate"
+            $desktop = $desktopCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            Write-Host "Docker Desktop executable: $desktop"
+            if ($desktop) {
+              try { Start-Process -FilePath $desktop } catch {
+                Write-Warning "Could not launch Docker Desktop automatically: $_"
               }
             }
-            if ($desktopPath -and -not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
-              Start-Process -FilePath $desktopPath -ArgumentList "--minimized"
-              Write-Host "Requested Docker Desktop startup."
+            for ($attempt = 0; $attempt -lt 90; $attempt++) {
+              & docker info --format '{{.ServerVersion}}' 2>&1 | Out-Null
+              if ($LASTEXITCODE -eq 0) { $engineReady = $true; break }
+              Start-Sleep -Seconds 2
             }
           }
-
-          $contexts = & $dockerCli context ls --format "{{.Name}}"
-          if ($LASTEXITCODE -ne 0) { throw "Docker CLI cannot list contexts." }
-          if ($contexts -contains "desktop-linux") {
-            & $dockerCli context use desktop-linux
-            if ($LASTEXITCODE -ne 0) { throw "Could not select the desktop-linux Docker context." }
+          if (-not $engineReady) {
+            & docker context ls
+            throw 'Docker Desktop Linux engine is unavailable. Install Docker Desktop system-wide and ensure the runner account can access docker.exe, or run the GitHub runner interactively under the Docker-enabled account.'
           }
-
-          if (-not $ready) {
-            for ($i = 0; $i -lt 90; $i++) {
-            # Merge native stderr into output. With PowerShell's native-command
-            # error preference enabled, redirecting to $null can terminate the
-            # step before the Docker daemon has time to start.
-            try {
-              # A missing Docker named pipe is expected while Desktop is starting.
-              # Catch PowerShell's NativeCommandError and continue polling.
-              $dockerInfo = & $dockerCli info --format "{{.OSType}}" 2>$null
-              $dockerExit = $LASTEXITCODE
-              if ($dockerExit -eq 0) {
-                $osType = ($dockerInfo | Out-String).Trim()
-                if ($osType -eq "linux") { $ready = $true; break }
-              }
-            } catch {
-              Write-Host "Docker daemon is not ready yet; retrying."
-            }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) {
-              & $dockerCli context ls
-              throw "Docker Linux engine did not become ready within 180 seconds."
-            }
-          }
-          Write-Host "Docker Linux engine is ready."
-
       - name: Start PostgreSQL with pgvector for integration tests
         shell: powershell
         run: |
@@ -233,6 +139,10 @@ jobs:
         if: always()
         shell: powershell
         run: |
-          docker rm -f fixforward-ai-ci-rabbitmq 2>$null
-          docker rm -f fixforward-ai-ci-postgres 2>$null
+          if (Get-Command docker -ErrorAction SilentlyContinue) {
+            docker rm -f fixforward-ai-ci-rabbitmq 2>$null
+            docker rm -f fixforward-ai-ci-postgres 2>$null
+          } else {
+            Write-Host 'Docker CLI unavailable to runner service account; container cleanup skipped.'
+          }
 
