@@ -44,19 +44,17 @@ R4.1 establishes the application foundation only. PostgreSQL and Flyway, Spring 
 - No OpenAI API key is stored or configured in this increment; provider credentials and model properties are handled in the next R4 task.
 - No ChatClient bean, prompts, structured-output DTOs, AI entities or external model calls are introduced in this dependency integration increment.
 
-## Groq API configuration
+## OpenAI API configuration
 
-The AI service uses Groq through Spring AI's OpenAI-compatible client.
-Configure `GROQ_API_KEY` in the local, Git-ignored `.env` file.
-Set `GROQ_CHAT_MODEL` to choose a model; the development default is `openai/gpt-oss-120b`.
-The API base URL is `https://api.groq.com/openai/v1`.
+The AI service uses the official OpenAI API through Spring AI's OpenAI model starter.
+Configure `OPENAI_API_KEY` in the local, Git-ignored `.env` file and select the chat model with `OPENAI_CHAT_MODEL` (default: `gpt-4o-mini`). Chat and embeddings use the official OpenAI endpoint. Vision uses the separately configured `OPENAI_VISION_API_KEY`.
 Never commit `.env`, print API keys, or include credentials in logs. Offline tests do not make live API calls.
 
 <!-- R4.5 CHATCLIENT -->
 ## Shared Spring AI ChatClient (Raja R4.5 / master roadmap R4.6)
 
 - A single Spring-managed `ChatClient` bean is provided by `AiChatClientConfiguration`.
-- The bean uses Spring AI auto-configuration and the configured OpenAI-compatible provider endpoint (currently Groq).
+- The bean uses Spring AI auto-configuration and the configured OpenAI-compatible provider endpoint (OpenAI).
 - Provider credentials remain in the Git-ignored local `.env` file; never log or commit them.
 - This increment creates the shared client only. Task-specific prompts and structured extraction are implemented in later R4 tasks.
 - Tests verify application-context bean availability and do not send a live model request.
@@ -75,8 +73,8 @@ This increment prepares prompts only. Structured response mapping, DTOs, model i
 - Invoice and warranty prompt templates from R4.6 are ready to be supplied as the system prompt and user prompt.
 - This increment intentionally does not define the final invoice/warranty response DTOs; those are R4.8.
 - Request checks and empty-result checks are included. Business/schema validation, evidence checks, and retry policy are R4.9.
-- Provider-native JSON Schema mode is not enabled for the configured Groq Llama model. This uses Spring AI prompt-based structured mapping; output must still be validated before persistence.
-- Unit tests use a mocked `ChatClient` and do not connect to PostgreSQL or make live Groq requests.
+- Provider-native JSON Schema mode is not enabled for the configured OpenAI chat model. This uses Spring AI prompt-based structured mapping; output must still be validated before persistence.
+- Unit tests use a mocked `ChatClient` and do not connect to PostgreSQL or make live OpenAI requests.
 
 <!-- R4.8 AI RESPONSE DTOS -->
 ## R4.8 AI Response DTOs (Raja individual plan)
@@ -187,7 +185,7 @@ Kashyap has approved applying this architecture to Document Service → AI Servi
 ### Security requirements
 
 - Never commit API keys, passwords, service credentials or `.env` files.
-- Never log OCR source text, access tokens, service credentials or Groq API keys.
+- Never log OCR source text, access tokens, service credentials or OpenAI API keys.
 - Use HTTPS outside local development.
 - Keep database ownership within each service.
 
@@ -250,7 +248,7 @@ This endpoint is advisory only. It does not authorize customer access, fetch Pro
 The first R5 increment adds a retrieval-augmented technical knowledge assistant.
 
 - Spring AI 2.1.0 PGVector starter stores 1536-dimensional embeddings in PostgreSQL.
-- Chat generation remains on the configured Groq OpenAI-compatible endpoint.
+- Chat generation remains on the configured OpenAI OpenAI-compatible endpoint.
 - Embeddings use OpenAI `text-embedding-3-small` through a separate `OPENAI_API_KEY`; this is intentionally independent of the chat provider.
 - Flyway V8 enables `vector`, `hstore` and `uuid-ossp`, creates the pgvector HNSW index and stores knowledge-document indexing metadata.
 - Knowledge indexing uses deterministic chunk IDs and Spring AI `VectorStore.upsert` so retries and re-indexing replace rows rather than duplicate them.
