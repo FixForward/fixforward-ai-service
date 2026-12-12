@@ -10,21 +10,21 @@ import org.junit.jupiter.api.Test;
 
 class GroqConfigurationTests {
     @Test
-    void usesGroqOpenAiCompatibleEndpoint() throws Exception {
+    void usesTheOfficialOpenAiEndpointByDefault() throws Exception {
         Properties properties = loadApplicationProperties();
-        assertEquals("https://api.groq.com/openai/v1", properties.getProperty("spring.ai.openai.base-url"));
+        org.junit.jupiter.api.Assertions.assertFalse(properties.containsKey("spring.ai.openai.base-url"));
     }
 
     @Test
-    void resolvesApiKeyFromGroqEnvironmentVariable() throws Exception {
+    void resolvesApiKeyFromOpenAiEnvironmentVariable() throws Exception {
         Properties properties = loadApplicationProperties();
-        assertEquals("${GROQ_API_KEY:}", properties.getProperty("spring.ai.openai.api-key"));
+        assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.api-key"));
     }
 
     @Test
-    void modelCanBeSelectedThroughEnvironmentVariable() throws Exception {
+    void modelCanBeSelectedThroughOpenAiEnvironmentVariable() throws Exception {
         Properties properties = loadApplicationProperties();
-        assertEquals("${GROQ_CHAT_MODEL:openai/gpt-oss-120b}", properties.getProperty("spring.ai.openai.chat.model"));
+        assertEquals("${OPENAI_CHAT_MODEL:gpt-4o-mini}", properties.getProperty("spring.ai.openai.chat.model"));
     }
 
     private Properties loadApplicationProperties() throws Exception {
