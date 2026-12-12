@@ -32,6 +32,7 @@ public class AiSecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/v1/product-passport/**", "/api/v1/product-identification/**", "/api/v1/repair-progress/**", "/api/v1/maintenance-recommendations/**", "/api/v1/conversations/**").hasAuthority("ROLE_CUSTOMER")
+                        .requestMatchers("/internal/v1/**").denyAll()
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
