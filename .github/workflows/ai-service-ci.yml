@@ -70,8 +70,8 @@ jobs:
 
       - name: Build and run unit/integration tests
         run: |
-          chmod +x ./mvnw
-          ./mvnw --batch-mode --no-transfer-progress clean verify
+          mvn --version
+          mvn --batch-mode --no-transfer-progress clean verify
 
       - name: Build AI Service Docker image
         run: docker build --pull --progress=plain --tag fixforward-ai-service:${{ github.sha }} .
