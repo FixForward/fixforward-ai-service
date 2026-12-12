@@ -144,17 +144,7 @@ jobs:
         env:
           AI_RUNTIME_CONTAINER: fixforward-ai-runtime-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          $databasePort = ($env:DB_URL -replace '^jdbc:postgresql://127\.0\.0\.1:', '' -replace '/.*        if: always()
-        shell: powershell
-        run: |
-          if (Get-Command docker -ErrorAction SilentlyContinue) {
-            docker rm -f fixforward-ai-ci-rabbitmq 2>$null
-            docker rm -f fixforward-ai-ci-postgres 2>$null
-          } else {
-            Write-Host 'Docker CLI unavailable to runner service account; container cleanup skipped.'
-          }
-
-, '')
+          $databasePort = (($env:DB_URL -split ':')[-1] -split '/')[0]
           if (-not $databasePort) { throw 'Could not resolve the isolated PostgreSQL host port for the runtime container.' }
           $rabbitPort = $env:RABBITMQ_PORT
           if (-not $rabbitPort) { throw 'Could not resolve the isolated RabbitMQ host port for the runtime container.' }
@@ -231,4 +221,3 @@ jobs:
           } else {
             Write-Host 'Docker CLI unavailable to runner service account; container cleanup skipped.'
           }
-
