@@ -65,64 +65,73 @@ jobs:
           $dockerBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           Write-Host "Using Docker CLI: $dockerCli"
 
-          $dockerService = Get-Service -Name "com.docker.service" -ErrorAction SilentlyContinue
-          if ($dockerService -and $dockerService.Status -ne "Running") {
-            try {
-              Start-Service -Name "com.docker.service"
-              Write-Host "Started Docker Desktop service."
-            } catch {
-              Write-Host "Docker Desktop service could not be started by this runner identity: $($_.Exception.Message)"
+          $ready = $false
+          try {
+            $existingOsType = (& $dockerCli info --format "{{.OSType}}" 2>$null | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and $existingOsType -eq "linux") {
+              $ready = $true
+              Write-Host "Docker Linux engine is already reachable through the named pipe."
             }
+          } catch {
+            Write-Host "Docker daemon is not ready yet; checking startup options."
           }
 
-          foreach ($serviceName in @("WslService", "LxssManager")) {
-            $wslService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
-            if ($wslService -and $wslService.Status -ne "Running") {
+          if (-not $ready) {
+            $dockerService = Get-Service -Name "com.docker.service" -ErrorAction SilentlyContinue
+            if ($dockerService -and $dockerService.Status -ne "Running") {
               try {
-                Start-Service -Name $serviceName
-                Write-Host "Started $serviceName."
+                Start-Service -Name "com.docker.service"
+                Write-Host "Started Docker Desktop service."
               } catch {
-                Write-Host "$serviceName could not be started by this runner identity."
+                Write-Host "Docker Desktop service could not be started by this runner identity: $($_.Exception.Message)"
               }
             }
-          }
 
-          $desktopCandidates = @(
-            "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
-            "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe",
-            "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe",
-            'C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
-          )
-          $desktopCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
-            ForEach-Object {
-              Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
+            foreach ($serviceName in @("WslService", "LxssManager")) {
+              $wslService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+              if ($wslService -and $wslService.Status -ne "Running") {
+                try {
+                  Start-Service -Name $serviceName
+                  Write-Host "Started $serviceName."
+                } catch {
+                  Write-Host "$serviceName could not be started by this runner identity."
+                }
+              }
             }
-          $desktopPath = $desktopCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $desktopPath) {
-            throw "Docker Desktop executable was not found. Install Docker Desktop or configure a Linux Docker Engine for this runner."
+
+            $desktopCandidates = @(
+              "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
+              "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe",
+              "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe",
+              'C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
+            )
+            $desktopCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object {
+                Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
+              }
+            $desktopPath = $desktopCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if ($desktopPath -and -not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
+              Start-Process -FilePath $desktopPath -ArgumentList "--minimized"
+              Write-Host "Requested Docker Desktop startup."
+            }
           }
 
-          if (-not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
-            Start-Process -FilePath $desktopPath -ArgumentList "--minimized"
-            Write-Host "Requested Docker Desktop startup."
-          }
-
-          $contexts = docker context ls --format "{{.Name}}"
+          $contexts = & $dockerCli context ls --format "{{.Name}}"
           if ($LASTEXITCODE -ne 0) { throw "Docker CLI cannot list contexts." }
           if ($contexts -contains "desktop-linux") {
-            docker context use desktop-linux
+            & $dockerCli context use desktop-linux
             if ($LASTEXITCODE -ne 0) { throw "Could not select the desktop-linux Docker context." }
           }
 
-          $ready = $false
-          for ($i = 0; $i -lt 90; $i++) {
+          if (-not $ready) {
+            for ($i = 0; $i -lt 90; $i++) {
             # Merge native stderr into output. With PowerShell's native-command
             # error preference enabled, redirecting to $null can terminate the
             # step before the Docker daemon has time to start.
             try {
               # A missing Docker named pipe is expected while Desktop is starting.
               # Catch PowerShell's NativeCommandError and continue polling.
-              $dockerInfo = & docker info --format "{{.OSType}}" 2>$null
+              $dockerInfo = & $dockerCli info --format "{{.OSType}}" 2>$null
               $dockerExit = $LASTEXITCODE
               if ($dockerExit -eq 0) {
                 $osType = ($dockerInfo | Out-String).Trim()
@@ -134,8 +143,9 @@ jobs:
             Start-Sleep -Seconds 2
           }
           if (-not $ready) {
-            docker context ls
-            throw "Docker Desktop Linux engine did not become ready within 180 seconds. Check WSL2, Docker Desktop service and runner user-session permissions."
+              & $dockerCli context ls
+              throw "Docker Linux engine did not become ready within 180 seconds."
+            }
           }
           Write-Host "Docker Linux engine is ready."
 
