@@ -55,8 +55,12 @@ class ProductPassportAssistantServiceTests {
 
         AtomicReference<ProductPassportTool> capturedTool = new AtomicReference<>();
         doAnswer(invocation -> {
-            // Mockito 5 exposes the single vararg element directly for this call.
-            capturedTool.set(invocation.getArgument(0, ProductPassportTool.class));
+            // Mockito may expose a vararg as the single tool or as its packed array.
+            Object candidate = invocation.getArguments()[0];
+            if (candidate instanceof Object[] tools) {
+                candidate = tools[0];
+            }
+            capturedTool.set((ProductPassportTool) candidate);
             return requestSpec;
         }).when(requestSpec).tools(any());
 

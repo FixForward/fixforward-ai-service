@@ -27,7 +27,7 @@ class RabbitMqConsumerConfigurationTests {
     }
     @Test void registersConcreteRepairRequestSubmittedListener() {
         assertNotNull(listenerRegistry);
-        assertEquals(1, listenerRegistry.getListenerContainers().size(),
-                "The RepairRequestSubmitted listener endpoint must be registered.");
+        assertEquals(2, listenerRegistry.getListenerContainers().size(),
+                "Both RepairRequestSubmitted and RepairJobStatusChanged listener endpoints must be registered.");
     }
 }
