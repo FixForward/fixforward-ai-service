@@ -25,7 +25,7 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/fixforward_ai_db
       DB_USERNAME: fixforward_ai_user
       DB_PASSWORD: ci_test_password
-      OPENAI_API_KEY: ""
+      OPENAI_API_KEY: ci-placeholder-not-a-real-key
       OPENAI_CHAT_MODEL: gpt-4o-mini
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
