@@ -54,9 +54,17 @@ jobs:
             ForEach-Object {
               Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe'
             }
-          $dockerCli = $dockerCliCandidates |
-            Where-Object { Test-Path -LiteralPath $_ } |
-            Select-Object -First 1
+          $dockerCli = $null
+          foreach ($candidate in $dockerCliCandidates) {
+            try {
+              if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                $dockerCli = $candidate
+                break
+              }
+            } catch {
+              Write-Host "Skipping inaccessible Docker CLI candidate: $candidate"
+            }
+          }
           if (-not $dockerCli) {
             throw "Docker CLI was not found for the runner service account. Install Docker Desktop system-wide or expose docker.exe on the service PATH."
           }
@@ -109,7 +117,17 @@ jobs:
               ForEach-Object {
                 Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
               }
-            $desktopPath = $desktopCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            $desktopPath = $null
+            foreach ($candidate in $desktopCandidates) {
+              try {
+                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                  $desktopPath = $candidate
+                  break
+                }
+              } catch {
+                Write-Host "Skipping inaccessible Docker Desktop candidate: $candidate"
+              }
+            }
             if ($desktopPath -and -not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
               Start-Process -FilePath $desktopPath -ArgumentList "--minimized"
               Write-Host "Requested Docker Desktop startup."
