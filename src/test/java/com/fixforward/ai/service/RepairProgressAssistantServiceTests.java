@@ -27,7 +27,7 @@ class RepairProgressAssistantServiceTests {
                 "TECHNICIAN_ASSIGNED", Instant.parse("2026-12-01T10:00:00Z"))));
         var result=service.answer(job,customer,"What is happening?");
         assertTrue(result.grounded()); assertEquals(job,result.repairJobId()); assertEquals(1,result.statusHistory().size());
-        verify(jdbc).query(contains("customer_id = ?"), any(org.springframework.jdbc.core.RowMapper.class), eq(job), eq(customer));
+        verify(jdbc).query(contains("customer_id=?"), any(org.springframework.jdbc.core.RowMapper.class), eq(job), eq(customer));
         verify(chat).prompt();
     }
     @Test void doesNotCallModelWhenCustomerScopedHistoryIsEmpty() {
