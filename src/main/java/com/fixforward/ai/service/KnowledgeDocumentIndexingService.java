@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.sql.Timestamp;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -117,7 +118,7 @@ public class KnowledgeDocumentIndexingService {
                 request.sourceReference(),
                 hash,
                 chunks.size(),
-                indexedAt);
+                Timestamp.from(indexedAt));
 
         return new KnowledgeDocumentIndexedResponse(
                 request.documentId(), chunks.size(), hash, indexedAt);
