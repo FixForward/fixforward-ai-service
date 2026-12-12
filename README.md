@@ -47,8 +47,7 @@ R4.1 establishes the application foundation only. PostgreSQL and Flyway, Spring 
 ## OpenAI API configuration
 
 The AI service uses the official OpenAI API through Spring AI's OpenAI model starter.
-Configure `OPENAI_API_KEY` in the local, Git-ignored `.env` file and select the chat model with `OPENAI_CHAT_MODEL` (default: `gpt-4o-mini`).
-The client uses Spring AI's official OpenAI endpoint by default; no Groq-compatible base URL is configured.
+Configure `OPENAI_API_KEY` in the local, Git-ignored `.env` file and select the chat model with `OPENAI_CHAT_MODEL` (default: `gpt-4o-mini`). Chat and embeddings use the official OpenAI endpoint.
 Never commit `.env`, print API keys, or include credentials in logs. Offline tests do not make live API calls.
 
 <!-- R4.5 CHATCLIENT -->
@@ -242,3 +241,45 @@ Example local request shape (use synthetic data only):
 ```
 
 This endpoint is advisory only. It does not authorize customer access, fetch Product or Quotation data, or make lifecycle decisions.
+
+
+## R5.1-R5.5 — RAG, embeddings, pgvector and knowledge indexing
+
+The first R5 increment adds a retrieval-augmented technical knowledge assistant.
+
+- Spring AI 2.1.0 PGVector starter stores 1536-dimensional embeddings in PostgreSQL.
+- Chat generation remains on the configured OpenAI OpenAI-compatible endpoint.
+- Embeddings use OpenAI `text-embedding-3-small` through a separate `OPENAI_API_KEY`; this is intentionally independent of the chat provider.
+- Flyway V8 enables `vector`, `hstore` and `uuid-ossp`, creates the pgvector HNSW index and stores knowledge-document indexing metadata.
+- Knowledge indexing uses deterministic chunk IDs and Spring AI `VectorStore.upsert` so retries and re-indexing replace rows rather than duplicate them.
+- Only `TECHNICAL_MANUAL`, `TROUBLESHOOTING_GUIDE` and `SAFETY_BULLETIN` sources enter the shared `PUBLIC_TECHNICAL` corpus. Customer documents and Product Passport records must not be placed in this shared corpus.
+- Retrieval applies a public-technical metadata filter and the assistant cites source titles. If no sufficiently similar approved source is found, the model is not called and the answer is explicitly ungrounded.
+
+### R5 endpoints (prototype/internal only)
+
+- `POST /api/v1/knowledge-documents` — index an approved technical source.
+- `POST /api/v1/knowledge-assistant/ask` — retrieve relevant excerpts and generate a grounded answer.
+
+Both endpoints currently use the existing `X-Service-Token` prototype filter. This is not production OAuth2 or customer authorization. Do not expose them to customer clients until the joint authentication contract is implemented. Product-specific/private records and authorized business-data tools remain separate R5 work.
+
+### Local pgvector
+
+Start the local database using the R5 compose file:
+
+```powershell
+docker compose -f compose.r5.yml up -d
+```
+
+Set `OPENAI_API_KEY` in the ignored local `.env` file to enable live embeddings. Tests must use deterministic mocks and must not call external providers.
+
+
+## Local R5 container stack
+
+The repository includes `compose.r5.yml` for a local PostgreSQL/pgvector, RabbitMQ and AI Service stack. Copy `.env.example` to `.env`, fill the required local secrets, then run:
+
+```bash
+docker compose --env-file .env -f compose.r5.yml up --build -d
+docker compose --env-file .env -f compose.r5.yml ps
+```
+
+The PostgreSQL and RabbitMQ containers have health checks and persistent named volumes. The AI Service starts only after both dependencies are healthy. The stack binds published ports to loopback; it is for local development and integration testing, not production deployment. Stop it with `docker compose --env-file .env -f compose.r5.yml down`. Add `-v` only when you intentionally want to delete the local database and broker data.

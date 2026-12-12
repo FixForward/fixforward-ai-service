@@ -403,3 +403,64 @@ Accepts a quotation ID, repair request ID, currency, deterministic totals, and i
 The endpoint is protected by the same development-only X-Service-Token filter as document extraction. This is not production OAuth2. Quotation Service must authorize the customer/quotation before calling AI Service and must not forward customer JWTs.
 
 The operation is logged as QUOTATION_ANALYSIS; V7 extends the usage-log operation constraint. No prompt or quotation content is persisted in usage logs.
+
+
+## 15. R5.1-R5.5 — Technical knowledge RAG API
+
+The first R5 increment provides a technical-knowledge-only RAG pipeline.
+
+### Embedding and storage configuration
+
+- Chat completions continue to use the Groq OpenAI-compatible endpoint.
+- Embeddings use OpenAI `text-embedding-3-small`, configured independently through `OPENAI_API_KEY`.
+- Embedding dimensions are fixed at 1536 to match Flyway V8 and the pgvector column. Changing the embedding model/dimension requires a full re-index and a coordinated database migration.
+- PostgreSQL must provide the `vector`, `hstore` and `uuid-ossp` extensions. CI uses the `pgvector/pgvector:pg17` image.
+- Flyway owns the `vector_store` and `ai_knowledge_documents` schema; Spring AI schema initialization remains disabled.
+
+### POST /api/v1/knowledge-documents
+
+Indexes one approved, non-customer technical document.
+
+Request fields:
+
+- `documentId`: stable UUID used for idempotent re-indexing.
+- `title`: source title (maximum 200 characters).
+- `sourceType`: `TECHNICAL_MANUAL`, `TROUBLESHOOTING_GUIDE` or `SAFETY_BULLETIN`.
+- `sourceReference`: stable source-system reference, not a public URL requirement.
+- `content`: extracted text, maximum 100,000 characters.
+
+The service normalizes whitespace, splits text into 300-word chunks with 40-word overlap, computes embeddings, and upserts stable chunk IDs. If a document is shortened, obsolete trailing chunk IDs are deleted. The document index stores a SHA-256 content hash, source metadata and chunk count; raw content is held in the vector store because retrieval requires it.
+
+All indexed chunks are tagged `visibility=PUBLIC_TECHNICAL`. This API intentionally does not accept customer IDs, product IDs, invoice text or private Product Passport records.
+
+### POST /api/v1/knowledge-assistant/ask
+
+Request:
+
+```json
+{
+  "query": "What safety checks should be completed before troubleshooting?",
+  "topK": 5
+}
+```
+
+- `query`: nonblank question, maximum 2,000 characters.
+- `topK`: 1 through 8 retrieved chunks.
+- Similarity threshold: 0.55.
+- Retrieval is restricted to `visibility=PUBLIC_TECHNICAL`.
+- The model receives only retrieved excerpts and is instructed to treat the question and excerpts as untrusted data, avoid unsupported claims and cite source titles.
+- If no sufficiently similar approved source is found, the service returns a non-grounded response without calling the chat model.
+
+Response fields:
+
+- `answer`: grounded answer or explicit insufficient-evidence response.
+- `sources`: unique source-document citations (document ID, title, source type and source reference).
+- `grounded`: whether a model answer was generated with approved retrieved context.
+
+### Authentication and ownership boundary
+
+Both endpoints currently use the prototype `X-Service-Token` filter. This is not production OAuth2, tenant isolation or customer authorization. They are internal-only during this increment. The shared technical corpus is not a substitute for Product Passport access control. R5.8-R5.9 must call owning business services using a verified caller identity and ownership authorization; the model must never authorize access or choose an arbitrary customer/product identifier.
+
+### Verification boundary
+
+Unit tests mock `EmbeddingModel`, `VectorStore` and `ChatClient`; they do not make paid provider calls. Flyway integration verification requires a real pgvector-enabled PostgreSQL instance. CI builds the Docker image but does not publish or deploy it.
