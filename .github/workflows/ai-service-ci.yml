@@ -25,8 +25,8 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/fixforward_ai_db
       DB_USERNAME: fixforward_ai_user
       DB_PASSWORD: ci_test_password
-      GROQ_API_KEY: ""
-      GROQ_CHAT_MODEL: openai/gpt-oss-120b
+      OPENAI_API_KEY: ""
+      OPENAI_CHAT_MODEL: gpt-4o-mini
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
       RABBITMQ_DEFAULT_USER: fixforward_ci
