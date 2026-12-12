@@ -43,6 +43,27 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
 
+          $dockerCliCandidates = @(
+            "$env:ProgramFiles\Docker\Docker\resources\bin\docker.exe",
+            "$env:ProgramFiles\Docker\Docker\resources\bin\com.docker.cli.exe",
+            "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe",
+            "$env:LOCALAPPDATA\Programs\Docker\Docker\resources\bin\docker.exe"
+          )
+          $dockerCliCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object {
+              Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe'
+            }
+          $dockerCli = $dockerCliCandidates |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+          if (-not $dockerCli) {
+            throw "Docker CLI was not found for the runner service account. Install Docker Desktop system-wide or expose docker.exe on the service PATH."
+          }
+          $dockerBin = Split-Path -Parent $dockerCli
+          $env:Path = "$dockerBin;$env:Path"
+          $dockerBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Write-Host "Using Docker CLI: $dockerCli"
+
           $dockerService = Get-Service -Name "com.docker.service" -ErrorAction SilentlyContinue
           if ($dockerService -and $dockerService.Status -ne "Running") {
             try {
@@ -67,8 +88,13 @@ jobs:
 
           $desktopCandidates = @(
             "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
-            "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe"
+            "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe",
+            "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe"
           )
+          $desktopCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object {
+              Join-Path $_.FullName 'AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
+            }
           $desktopPath = $desktopCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $desktopPath) {
             throw "Docker Desktop executable was not found. Install Docker Desktop or configure a Linux Docker Engine for this runner."
@@ -179,3 +205,4 @@ jobs:
         run: |
           docker rm -f fixforward-ai-ci-rabbitmq 2>$null
           docker rm -f fixforward-ai-ci-postgres 2>$null
+
