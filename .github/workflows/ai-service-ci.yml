@@ -2,12 +2,9 @@ name: AI Service CI
 
 on:
   push:
-    branches:
-      - "feature/**"
+    branches: ["main", "feature/**"]
   pull_request:
-    branches:
-      - main
-      - "feature/**"
+    branches: ["main", "feature/**"]
 
 permissions:
   contents: read
@@ -18,12 +15,37 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Java 21 Build, pgvector/RabbitMQ Tests and Docker Image
-    runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 50
-
+    name: Java 21, PostgreSQL/pgvector, RabbitMQ and Docker runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: fixforward_ai_db
+          POSTGRES_USER: fixforward_ai_user
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixforward_ai_user -d fixforward_ai_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+      rabbitmq:
+        image: rabbitmq:4-management
+        env:
+          RABBITMQ_DEFAULT_USER: fixforward_ci
+          RABBITMQ_DEFAULT_PASS: ci_rabbit_password_not_for_production
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
     env:
-      DB_URL: jdbc:postgresql://localhost:5432/fixforward_ai_db
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/fixforward_ai_db
       DB_USERNAME: fixforward_ai_user
       DB_PASSWORD: ci_test_password
       OPENAI_API_KEY: ci-placeholder-not-a-real-key
@@ -31,96 +53,13 @@ jobs:
       OPENAI_EMBEDDING_MODEL: text-embedding-3-small
       AI_SERVICE_SHARED_TOKEN: ci-test-token-not-for-production
       AI_EVENT_OUTBOX_PUBLISHER_ENABLED: "false"
+      RABBITMQ_HOST: 127.0.0.1
+      RABBITMQ_PORT: "5672"
       RABBITMQ_DEFAULT_USER: fixforward_ci
       RABBITMQ_DEFAULT_PASS: ci_rabbit_password_not_for_production
-      RABBITMQ_VHOST: /
       JAVA_TOOL_OPTIONS: "-Duser.timezone=UTC"
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Ensure Docker Desktop Linux engine is running
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $engineReady = $false
-          & docker info --format '{{.ServerVersion}}' 2>&1 | Out-Null
-          if ($LASTEXITCODE -eq 0) { $engineReady = $true }
-          if (-not $engineReady) {
-            $service = Get-Service -Name 'com.docker.service' -ErrorAction SilentlyContinue
-            if ($service -and $service.Status -ne 'Running') {
-              try { Start-Service -Name 'com.docker.service' -ErrorAction Stop } catch {
-                Write-Warning "Could not start Docker Desktop service automatically: $_"
-              }
-            }
-            $desktopCandidates = @(
-              "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
-              "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe"
-            )
-            $desktop = $desktopCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-            Write-Host "Docker Desktop executable: $desktop"
-            if ($desktop) {
-              try { Start-Process -FilePath $desktop } catch {
-                Write-Warning "Could not launch Docker Desktop automatically: $_"
-              }
-            }
-            for ($attempt = 0; $attempt -lt 90; $attempt++) {
-              & docker info --format '{{.ServerVersion}}' 2>&1 | Out-Null
-              if ($LASTEXITCODE -eq 0) { $engineReady = $true; break }
-              Start-Sleep -Seconds 2
-            }
-          }
-          if (-not $engineReady) {
-            & docker context ls
-            throw 'Docker Desktop Linux engine is unavailable. Install Docker Desktop system-wide and ensure the runner account can access docker.exe, or run the GitHub runner interactively under the Docker-enabled account.'
-          }
-      - name: Start PostgreSQL with pgvector for integration tests
-        shell: powershell
-        run: |
-          docker rm -f fixforward-ai-ci-postgres 2>$null
-          if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI PostgreSQL container to remove." }
-          docker run -d --name fixforward-ai-ci-postgres -e POSTGRES_DB=fixforward_ai_db -e POSTGRES_USER=fixforward_ai_user -e POSTGRES_PASSWORD=ci_test_password -p 127.0.0.1::5432 pgvector/pgvector:pg17
-          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated pgvector PostgreSQL container." }
-
-          $ready = $false
-          for ($i = 0; $i -lt 30; $i++) {
-            docker exec fixforward-ai-ci-postgres pg_isready -U fixforward_ai_user -d fixforward_ai_db
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) { docker logs fixforward-ai-ci-postgres; throw "PostgreSQL did not become ready." }
-
-          $mapping = docker port fixforward-ai-ci-postgres 5432/tcp
-          if ($LASTEXITCODE -ne 0 -or -not $mapping) { throw "Could not determine the isolated PostgreSQL host port." }
-          $port = ($mapping -split ':')[-1].Trim()
-          if (-not $port) { throw "Docker returned an invalid PostgreSQL host port." }
-          "DB_URL=jdbc:postgresql://127.0.0.1:$port/fixforward_ai_db" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "CI pgvector PostgreSQL is ready."
-
-      - name: Start RabbitMQ for integration tests
-        shell: powershell
-        run: |
-          docker rm -f fixforward-ai-ci-rabbitmq 2>$null
-          if ($LASTEXITCODE -ne 0) { Write-Host "No previous CI RabbitMQ container to remove." }
-          docker run -d --name fixforward-ai-ci-rabbitmq -e RABBITMQ_DEFAULT_USER=$env:RABBITMQ_DEFAULT_USER -e RABBITMQ_DEFAULT_PASS=$env:RABBITMQ_DEFAULT_PASS -p 127.0.0.1::5672 rabbitmq:4
-          if ($LASTEXITCODE -ne 0) { throw "Failed to start the isolated CI RabbitMQ container." }
-
-          $ready = $false
-          for ($i = 0; $i -lt 30; $i++) {
-            docker exec --user rabbitmq fixforward-ai-ci-rabbitmq rabbitmq-diagnostics -q ping
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ready) { docker logs fixforward-ai-ci-rabbitmq; throw "RabbitMQ did not become ready." }
-
-          $mapping = docker port fixforward-ai-ci-rabbitmq 5672/tcp
-          if ($LASTEXITCODE -ne 0 -or -not $mapping) { throw "Could not determine the isolated RabbitMQ host port." }
-          $port = ($mapping -split ':')[-1].Trim()
-          if (-not $port) { throw "Docker returned an invalid RabbitMQ host port." }
-          "RABBITMQ_HOST=127.0.0.1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "RABBITMQ_PORT=$port" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "CI RabbitMQ is ready."
+      - uses: actions/checkout@v4
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -130,94 +69,56 @@ jobs:
           cache: maven
 
       - name: Build and run unit/integration tests
-        shell: powershell
-        run: .\mvnw.cmd --batch-mode --no-transfer-progress clean verify
-
-      - name: Build Docker image
-        shell: powershell
         run: |
-          docker build --pull --progress=plain --tag fixforward-ai-service:ci .
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          chmod +x ./mvnw
+          ./mvnw --batch-mode --no-transfer-progress clean verify
 
-      - name: Run Docker image and verify readiness/non-root user
-        shell: powershell
-        env:
-          AI_RUNTIME_CONTAINER: fixforward-ai-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Build AI Service Docker image
+        run: docker build --pull --progress=plain --tag fixforward-ai-service:${{ github.sha }} .
+
+      - name: Run Docker image and verify readiness/non-root runtime
         run: |
-          $databasePort = (($env:DB_URL -split ':')[-1] -split '/')[0]
-          if (-not $databasePort) { throw 'Could not resolve the isolated PostgreSQL host port for the runtime container.' }
-          $rabbitPort = $env:RABBITMQ_PORT
-          if (-not $rabbitPort) { throw 'Could not resolve the isolated RabbitMQ host port for the runtime container.' }
-          try { docker rm -f $env:AI_RUNTIME_CONTAINER 2>&1 | Out-Null } catch { }
-          $dockerArgs = @(
-            '--detach', '--name', $env:AI_RUNTIME_CONTAINER,
-            '--add-host', 'host.docker.internal:host-gateway',
-            '--publish', '127.0.0.1:18084:8084',
-            '--env', 'SERVER_PORT=8084',
-            '--env', "DB_URL=jdbc:postgresql://host.docker.internal:$databasePort/fixforward_ai_db",
-            '--env', "DB_USERNAME=$env:DB_USERNAME",
-            '--env', "DB_PASSWORD=$env:DB_PASSWORD",
-            '--env', 'RABBITMQ_HOST=host.docker.internal',
-            '--env', "RABBITMQ_PORT=$rabbitPort",
-            '--env', "RABBITMQ_DEFAULT_USER=$env:RABBITMQ_DEFAULT_USER",
-            '--env', "RABBITMQ_DEFAULT_PASS=$env:RABBITMQ_DEFAULT_PASS",
-            '--env', 'RABBITMQ_VHOST=/',
-            '--env', "AI_SERVICE_SHARED_TOKEN=$env:AI_SERVICE_SHARED_TOKEN",
-            '--env', "OPENAI_API_KEY=$env:OPENAI_API_KEY",
-            '--env', "OPENAI_CHAT_MODEL=$env:OPENAI_CHAT_MODEL",
-            '--env', 'AI_EVENT_OUTBOX_PUBLISHER_ENABLED=false'
-          )
-          docker run @dockerArgs fixforward-ai-service:ci
-          if ($LASTEXITCODE -ne 0) { throw 'Could not start the AI Service Docker image.' }
-          $healthy = $false
-          for ($attempt = 0; $attempt -lt 60; $attempt++) {
-            try {
-              $response = Invoke-WebRequest -Uri 'http://127.0.0.1:18084/actuator/health/readiness' -UseBasicParsing -TimeoutSec 5
-              if ($response.StatusCode -eq 200 -and $response.Content -match '"status"\s*:\s*"UP"') {
-                $healthy = $true
-                break
-              }
-            } catch { }
-            $running = docker inspect --format='{{.State.Running}}' $env:AI_RUNTIME_CONTAINER 2>$null
-            if ($LASTEXITCODE -ne 0 -or $running -ne 'true') {
-              docker logs $env:AI_RUNTIME_CONTAINER
-              throw 'AI Service container exited before becoming ready.'
-            }
-            Start-Sleep -Seconds 2
-          }
-          if (-not $healthy) {
-            docker logs $env:AI_RUNTIME_CONTAINER
-            throw 'AI Service container did not become ready within 120 seconds.'
-          }
-          $uid = docker exec $env:AI_RUNTIME_CONTAINER id -u
-          if ($LASTEXITCODE -ne 0 -or $uid.Trim() -ne '10001') {
-            throw "AI Service must run as non-root uid 10001; actual uid was '$uid'."
-          }
-          Write-Host 'AI Service Docker runtime is healthy and runs as uid 10001.'
+          set -euo pipefail
+          docker run --detach --name fixforward-ai-runtime --network host \
+            --env SERVER_PORT=8084 \
+            --env DB_URL="$DB_URL" \
+            --env DB_USERNAME="$DB_USERNAME" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env RABBITMQ_HOST=127.0.0.1 \
+            --env RABBITMQ_PORT=5672 \
+            --env RABBITMQ_DEFAULT_USER="$RABBITMQ_DEFAULT_USER" \
+            --env RABBITMQ_DEFAULT_PASS="$RABBITMQ_DEFAULT_PASS" \
+            --env RABBITMQ_VHOST=/ \
+            --env AI_SERVICE_SHARED_TOKEN="$AI_SERVICE_SHARED_TOKEN" \
+            --env OPENAI_API_KEY="$OPENAI_API_KEY" \
+            --env OPENAI_CHAT_MODEL="$OPENAI_CHAT_MODEL" \
+            --env OPENAI_EMBEDDING_MODEL="$OPENAI_EMBEDDING_MODEL" \
+            --env AI_EVENT_OUTBOX_PUBLISHER_ENABLED=false \
+            fixforward-ai-service:${{ github.sha }}
+          healthy=false
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8084/actuator/health/readiness | grep -q '"status":"UP"'; then
+              healthy=true
+              break
+            fi
+            if [ "$(docker inspect --format='{{.State.Running}}' fixforward-ai-runtime 2>/dev/null || echo false)" != true ]; then
+              docker logs fixforward-ai-runtime
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$healthy" != true ]; then
+            docker logs fixforward-ai-runtime
+            echo "AI Service did not become ready within 120 seconds."
+            exit 1
+          fi
+          uid="$(docker exec fixforward-ai-runtime id -u)"
+          test "$uid" = 10001 || { echo "Expected non-root uid 10001, got $uid"; exit 1; }
 
-      - name: Collect AI runtime diagnostics on failure
+      - name: Collect AI runtime diagnostics
         if: failure()
-        shell: powershell
-        env:
-          AI_RUNTIME_CONTAINER: fixforward-ai-runtime-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          docker logs $env:AI_RUNTIME_CONTAINER
+        run: docker logs fixforward-ai-runtime || true
 
-      - name: Stop AI runtime container
+      - name: Stop AI runtime
         if: always()
-        shell: powershell
-        env:
-          AI_RUNTIME_CONTAINER: fixforward-ai-runtime-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          docker rm -f $env:AI_RUNTIME_CONTAINER 2>$null | Out-Null
-
-      - name: Stop integration-test containers
-        if: always()
-        shell: powershell
-        run: |
-          if (Get-Command docker -ErrorAction SilentlyContinue) {
-            docker rm -f fixforward-ai-ci-rabbitmq 2>$null
-            docker rm -f fixforward-ai-ci-postgres 2>$null
-          } else {
-            Write-Host 'Docker CLI unavailable to runner service account; container cleanup skipped.'
-          }
+        run: docker rm -f fixforward-ai-runtime || true
