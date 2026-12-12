@@ -1,6 +1,9 @@
 name: AI Service CI
 
 on:
+  push:
+    branches:
+      - "feature/**"
   pull_request:
     branches:
       - main
