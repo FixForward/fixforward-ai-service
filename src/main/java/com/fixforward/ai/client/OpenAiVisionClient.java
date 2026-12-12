@@ -73,13 +73,19 @@ public class OpenAiVisionClient {
                                 Map.of("type", "image_url",
                                         "image_url", Map.of("url", dataUrl))))));
 
-        JsonNode response = restClient.post()
+        String responseBody = restClient.post()
                 .uri("/v1/chat/completions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
-                .body(JsonNode.class);
+                .body(String.class);
+        JsonNode response;
+        try {
+            response = responseBody == null ? null : objectMapper.readTree(responseBody);
+        } catch (Exception exception) {
+            throw new IllegalStateException("OpenAI Vision returned an unreadable response.", exception);
+        }
 
         String content = response == null ? null
                 : response.path("choices").path(0).path("message").path("content").asText(null);
