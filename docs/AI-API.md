@@ -567,3 +567,31 @@ The stored status event is an authoritative status-history snapshot, not a copy 
 Requires a valid Identity-issued customer JWT with `ROLE_CUSTOMER`, matching issuer/audience, and a UUID `userId` claim. The query filters by both `repairJobId` and the authenticated customer ID. The model receives only matching status transitions. No matching records returns an ungrounded response without a model call.
 
 The assistant explains only recorded status transitions. It must not invent appointment times, technician names, completion dates, causes of delay, costs, or actions absent from the event stream. It does not replace Booking Service as the system of record.
+
+
+## 20. R5.14 — Owner-scoped Spring AI Chat Memory
+
+- `POST /api/v1/conversations` creates a conversation owned by the authenticated customer.
+- `POST /api/v1/conversations/{conversationId}/ask` accepts a question and uses Spring AI `MessageChatMemoryAdvisor`.
+- The memory key is composed from the authenticated owner UUID and conversation UUID. The JDBC ChatMemory adapter checks ownership on every read/write/clear and serializes message sequence allocation by locking the conversation row.
+- A conversation UUID belonging to another customer returns an authorization failure; memory is never loaded by conversation UUID alone.
+
+## 21. R5.15 — Maintenance recommendations
+
+### POST /api/v1/maintenance-recommendations/{productId}/ask
+
+Requires a customer JWT with `ROLE_CUSTOMER`. The request-bound tool forwards the customer's original bearer token to Product Service and returns only maintenance, repair and inspection history for the route-bound product. The model cannot supply product IDs or user IDs. The assistant distinguishes general suggestions from manufacturer instructions and does not invent schedules, intervals or due dates.
+
+## 22. R5.16 — Prompt versioning
+
+Flyway V10 creates `ai_prompt_templates`, with immutable `(prompt_key, version)` rows and a partial unique index enforcing at most one active version per prompt key. The application resolves active versions by prompt key. New prompt versions are introduced through reviewed migrations; changing a prompt does not overwrite its history.
+
+## 23. R5.17 — AI evaluation
+
+Offline evaluation tests verify:
+- a grounded RAG response includes a citation to a retrieved source;
+- a response without a retrieved-source citation is not marked grounded;
+- no relevant source means no model call;
+- private customer metadata is excluded from the public technical corpus.
+
+These deterministic tests validate safety and grounding contracts. They do not claim a live provider's answer quality or replace human review of model outputs.

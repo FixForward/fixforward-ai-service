@@ -73,22 +73,15 @@ public class OpenAiVisionClient {
                                 Map.of("type", "image_url",
                                         "image_url", Map.of("url", dataUrl))))));
 
-        String responseBody = restClient.post()
+        String rawResponse = restClient.post()
                 .uri("/v1/chat/completions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
                 .body(String.class);
-        JsonNode response;
-        try {
-            response = responseBody == null ? null : objectMapper.readTree(responseBody);
-        } catch (Exception exception) {
-            throw new IllegalStateException("OpenAI Vision returned an unreadable response.", exception);
-        }
 
-        String content = response == null ? null
-                : response.path("choices").path(0).path("message").path("content").asText(null);
+        String content = extractMessageContent(rawResponse);
         if (content == null || content.isBlank()) {
             throw new IllegalStateException("OpenAI Vision returned an empty identification response.");
         }
@@ -100,6 +93,19 @@ public class OpenAiVisionClient {
             return result;
         } catch (Exception exception) {
             throw new IllegalStateException("OpenAI Vision returned an invalid identification response.", exception);
+        }
+    }
+
+    private String extractMessageContent(String rawResponse) {
+        if (rawResponse == null || rawResponse.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode response = objectMapper.readTree(rawResponse);
+            JsonNode content = response.path("choices").path(0).path("message").path("content");
+            return content.isTextual() ? content.textValue() : null;
+        } catch (Exception exception) {
+            throw new IllegalStateException("OpenAI Vision returned malformed JSON.", exception);
         }
     }
 
@@ -125,3 +131,4 @@ public class OpenAiVisionClient {
         }
     }
 }
+
