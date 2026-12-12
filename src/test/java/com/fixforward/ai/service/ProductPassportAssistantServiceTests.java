@@ -3,6 +3,7 @@ package com.fixforward.ai.service;
 import com.fixforward.ai.client.ProductServiceClient;
 import com.fixforward.ai.dto.ProductPassportDto;
 import com.fixforward.ai.dto.ProductPassportProductDto;
+import com.fixforward.ai.tool.ProductPassportTool;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
