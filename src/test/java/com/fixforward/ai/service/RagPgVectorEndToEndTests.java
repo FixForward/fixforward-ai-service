@@ -44,8 +44,7 @@ class RagPgVectorEndToEndTests {
         vector = new float[1536];
         java.util.Arrays.fill(vector, 0.025f);
         when(embeddingModel.embed(anyString())).thenReturn(vector);
-        // The indexing service uses the batch API; explicitly stub that overload
-        // because MockitoBean does not execute the interface's default batch implementation.
+        // The indexing service invokes the batch API; mock one vector per input chunk.
         when(embeddingModel.embed(anyList())).thenAnswer(invocation -> {
             java.util.List<String> texts = invocation.getArgument(0);
             return texts.stream().map(ignored -> vector.clone()).toList();

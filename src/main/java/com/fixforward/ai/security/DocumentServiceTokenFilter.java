@@ -26,13 +26,15 @@ public class DocumentServiceTokenFilter extends OncePerRequestFilter {
     public static final String LIFECYCLE_EXPLANATION_ENDPOINT_PATH = "/api/v1/lifecycle-explanations";
     public static final String KNOWLEDGE_DOCUMENTS_ENDPOINT_PATH = "/api/v1/knowledge-documents";
     public static final String KNOWLEDGE_ASSISTANT_ENDPOINT_PATH = "/api/v1/knowledge-assistant/ask";
+    public static final String FAULT_DIAGNOSIS_ENDPOINT_PATH = "/api/v1/fault-diagnoses";
     public static final String TOKEN_HEADER = "X-Service-Token";
     private static final Set<String> INTERNAL_ENDPOINTS = Set.of(
             ENDPOINT_PATH,
             QUOTATION_ANALYSIS_ENDPOINT_PATH,
             LIFECYCLE_EXPLANATION_ENDPOINT_PATH,
             KNOWLEDGE_DOCUMENTS_ENDPOINT_PATH,
-            KNOWLEDGE_ASSISTANT_ENDPOINT_PATH);
+            KNOWLEDGE_ASSISTANT_ENDPOINT_PATH,
+            FAULT_DIAGNOSIS_ENDPOINT_PATH);
 
     private final String expectedToken;
 
