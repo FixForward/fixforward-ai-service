@@ -90,7 +90,7 @@ class RepairRequestSubmittedRabbitMqEndToEndTests {
         completionQueue = "fixforward.ai.e2e.completed." + UUID.randomUUID();
 
         TopicExchange outboundExchange = new TopicExchange(OUTBOUND_EXCHANGE, true, false);
-        Queue queue = new Queue(completionQueue, false, false, true);
+        Queue queue = new Queue(completionQueue, false, false, false);
         rabbitAdmin.declareExchange(outboundExchange);
         rabbitAdmin.declareQueue(queue);
         rabbitAdmin.declareBinding(
