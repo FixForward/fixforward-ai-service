@@ -37,7 +37,7 @@ class ProviderRepairAssessmentQueryServiceTests {
         when(assessment.getSchemaVersion()).thenReturn("2");
         when(assessment.getGeneratedAt()).thenReturn(Instant.parse("2026-12-12T10:00:00Z"));
         when(assessment.getAssessmentPayload()).thenReturn(mapper.readTree("""
-                {"faultSummary":"Washer drain failure","possibleCauses":[{"cause":"Blocked drain filter","likelihood":"HIGH","explanation":"Debris may block drainage"}],
+                {"faultSummary":"Washer drain failure","possibleCauses":[{"cause":"Blocked drain filter","reasoning":"Debris may block drainage","confidence":0.82}],
                  "urgency":"MODERATE","troubleshootingGuidance":["Inspect the drain filter"],
                  "missingInformation":[],"followUpQuestions":[],"recommendedNextSteps":["Inspect the filter"],
                  "safetyWarnings":["Disconnect power before inspection"],"confidence":0.82,
