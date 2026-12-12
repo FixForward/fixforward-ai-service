@@ -47,7 +47,8 @@ jobs:
             "$env:ProgramFiles\Docker\Docker\resources\bin\docker.exe",
             "$env:ProgramFiles\Docker\Docker\resources\bin\com.docker.cli.exe",
             "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe",
-            "$env:LOCALAPPDATA\Programs\Docker\Docker\resources\bin\docker.exe"
+            "$env:LOCALAPPDATA\Programs\Docker\Docker\resources\bin\docker.exe",
+            'C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe'
           )
           $dockerCliCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
             ForEach-Object {
@@ -89,7 +90,8 @@ jobs:
           $desktopCandidates = @(
             "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe",
             "$env:LOCALAPPDATA\Programs\Docker\Docker\Docker Desktop.exe",
-            "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe"
+            "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe",
+            'C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe'
           )
           $desktopCandidates += Get-ChildItem -Path 'C:\Users' -Directory -ErrorAction SilentlyContinue |
             ForEach-Object {
