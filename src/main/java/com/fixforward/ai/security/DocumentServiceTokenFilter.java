@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -37,14 +38,25 @@ public class DocumentServiceTokenFilter extends OncePerRequestFilter {
             FAULT_DIAGNOSIS_ENDPOINT_PATH);
 
     private final String expectedToken;
+    private final boolean oauth2Enabled;
 
+    public DocumentServiceTokenFilter(String expectedToken) {
+        this(expectedToken, false);
+    }
+
+    @Autowired
     public DocumentServiceTokenFilter(
-            @Value("${fixforward.security.service-token:}") String expectedToken) {
+            @Value("${fixforward.security.service-token:}") String expectedToken,
+            @Value("${fixforward.security.oauth2.enabled:false}") boolean oauth2Enabled) {
         this.expectedToken = expectedToken == null ? "" : expectedToken;
+        this.oauth2Enabled = oauth2Enabled;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        if (oauth2Enabled && ENDPOINT_PATH.equals(request.getServletPath())) {
+            return true;
+        }
         return !INTERNAL_ENDPOINTS.contains(request.getServletPath());
     }
 

@@ -20,6 +20,10 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV SERVER_PORT=8084
 
 COPY --from=build --chown=10001:10001 /workspace/target/ai-service-*.jar /app/app.jar
@@ -28,5 +32,8 @@ COPY --from=build --chown=10001:10001 /workspace/target/ai-service-*.jar /app/ap
 USER 10001:10001
 
 EXPOSE 8084
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=6 \
+    CMD curl --fail --silent http://localhost:8084/actuator/health/readiness || exit 1
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

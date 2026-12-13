@@ -12,6 +12,6 @@ class FlywayMigrationTests {
     @Test void latestMigrationIsAppliedAndCurrent(){
         MigrationInfo current=flyway.info().current();
         assertNotNull(current,"Flyway must report an applied current migration");
-        assertEquals("10",current.getVersion().getVersion());
+        assertEquals("11",current.getVersion().getVersion());
     }
 }

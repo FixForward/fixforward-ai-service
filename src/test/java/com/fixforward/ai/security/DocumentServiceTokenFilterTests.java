@@ -45,6 +45,21 @@ class DocumentServiceTokenFilterTests {
     }
 
     @Test
+    void oauth2ModeLeavesDocumentExtractionForScopeAuthorization() throws Exception {
+        DocumentServiceTokenFilter filter = new DocumentServiceTokenFilter("", true);
+        String path = DocumentServiceTokenFilter.ENDPOINT_PATH;
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+        request.setServletPath(path);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertEquals(200, response.getStatus());
+        assertNotNull(chain.getRequest(), "OAuth2 resource-server chain should authorize this endpoint");
+    }
+
+    @Test
     void missingServerConfigurationFailsClosed() throws Exception {
         assertEquals(503, invoke("", "any-token", DocumentServiceTokenFilter.ENDPOINT_PATH).getStatus());
     }
