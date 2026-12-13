@@ -44,12 +44,14 @@ public class AiServiceClientSecurityConfig {
         JwtAuthenticationConverter authentication = new JwtAuthenticationConverter();
         authentication.setJwtGrantedAuthoritiesConverter(scopes);
 
-        http.securityMatcher("/internal/v1/assessments/**")
+        http.securityMatcher("/internal/v1/assessments/**", "/api/v1/document-extractions")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/internal/v1/assessments/*/provider-summary")
                             .hasAuthority("SCOPE_matching.read")
+                        .requestMatchers("/api/v1/document-extractions")
+                            .hasAuthority("SCOPE_document.extract")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(authentication)));
