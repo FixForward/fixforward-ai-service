@@ -335,3 +335,9 @@ The PostgreSQL and RabbitMQ containers have health checks and persistent named v
 ## Internal provider assessment summary (R9)
 
 Matching Service may call `GET /internal/v1/assessments/{assessmentId}/provider-summary?repairRequestId={id}` using an RS256 machine token with `SCOPE_matching.read`. The endpoint verifies that the assessment belongs to the supplied repair request and that the AI task is completed. It returns only validated assessment fields needed for provider review: fault summary, possible causes, urgency, troubleshooting guidance, recommended next steps, safety warnings, confidence, uncertainty notes, fault category and required skills. It does not return prompts, provider/model metadata, usage records or customer identity. Enable the internal resource server and configure the Identity JWKS URI, issuer and `fixforward-internal-services` audience.
+
+## Document Service structured extraction
+
+The `POST /api/v1/document-extractions` endpoint is authenticated with Identity OAuth2 client credentials and requires `SCOPE_document.extract` when `OAUTH2_RESOURCE_SERVER_ENABLED=true`. Configure Identity issuer, JWKS URI and audience using the existing `IDENTITY_ISSUER`, `IDENTITY_JWKS_URI` and `OAUTH2_AUDIENCE` settings. In local environments where resource-server OAuth is disabled, the existing shared service-token filter still protects internal endpoints; production must enable OAuth2 and configure Document Service credentials in Identity.
+
+The endpoint accepts at most 1 MiB of OCR text and requires `Idempotency-Key` and `X-Correlation-ID`. Completed results are stored in PostgreSQL by idempotency key so a retry or duplicate request returns the original result instead of invoking the model again. Do not store or log OCR text in the idempotency table or application logs.
