@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -86,7 +87,10 @@ public class DocumentExtractionIdempotencyService {
                     "An extraction with this Idempotency-Key is still processing.");
         }
 
-        DocumentExtractionResponse response = extractionService.extract(request);
+        DocumentExtractionResponse response;
+        try (MDC.MDCCloseable ignored = MDC.putCloseable("correlationId", correlationId)) {
+            response = extractionService.extract(request);
+        }
         final String responseJson;
         try {
             responseJson = jsonMapper.writeValueAsString(response);
