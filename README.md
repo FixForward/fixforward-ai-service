@@ -296,14 +296,14 @@ The AI Service does not query Product Service's database. Configure `JWT_JWKS_UR
 
 ## R5.12-R5.13 — Repair progress events and assistant
 
-The AI Service consumes the Booking and Job Service `RepairJobStatusChanged` v1 contract:
+The AI Service consumes both legacy v1 and current v2 `RepairJobStatusChanged` payloads from Booking and Job Service:
 - Exchange: `fixforward.events`
 - Routing key: `repair-job.status-changed.v1`
 - Queue: `fixforward.ai-service.repair-job-status-changed`
 - Dead-letter exchange: `fixforward.events.dlx`
 - Dead-letter queue: `fixforward.ai-service.repair-job-status-changed.dlq`
 
-Events are validated for type and schema version and persisted idempotently by `eventId`. The event stream stores the authoritative status transition, repair-job ID and customer ID. The customer progress assistant requires an Identity-issued customer JWT and queries by both the requested repair-job ID and authenticated `userId`; it never returns another customer's event history. If no matching status events exist, it does not call the model and returns an ungrounded response.
+The routing key remains `repair-job.status-changed.v1` for compatibility; the payload schema version is validated independently. Events are persisted idempotently by `eventId`. The event stream stores the authoritative status transition, repair-job ID and customer ID; v2's additional provider and technician references are ignored by this assistant. The customer progress assistant requires an Identity-issued customer JWT and queries by both the requested repair-job ID and authenticated `userId`; it never returns another customer's event history. If no matching status events exist, it does not call the model and returns an ungrounded response.
 
 Endpoint: `POST /api/v1/repair-progress/{repairJobId}/ask` with `{"question":"What does the latest status mean?"}`.
 
