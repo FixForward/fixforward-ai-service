@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,16 +22,18 @@ class RepairJobStatusChangedRabbitMqTests {
     @Test
     void consumesAndDeduplicatesRealBookingStatusEvents() throws Exception {
         UUID eventId = UUID.randomUUID();
-        var event = new RepairJobStatusChangedEvent(
-                eventId,
-                RepairJobStatusChangedEvent.EVENT_TYPE,
-                RepairJobStatusChangedEvent.SCHEMA_VERSION,
-                Instant.now(),
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                "BOOKING_CONFIRMED",
-                "TECHNICIAN_ASSIGNED");
+        Map<String, Object> event = Map.ofEntries(
+                Map.entry("eventId", eventId.toString()),
+                Map.entry("eventType", RepairJobStatusChangedEvent.EVENT_TYPE),
+                Map.entry("schemaVersion", RepairJobStatusChangedEvent.SCHEMA_VERSION),
+                Map.entry("occurredAt", Instant.now().toString()),
+                Map.entry("repairJobId", UUID.randomUUID().toString()),
+                Map.entry("bookingId", UUID.randomUUID().toString()),
+                Map.entry("customerId", UUID.randomUUID().toString()),
+                Map.entry("providerId", UUID.randomUUID().toString()),
+                Map.entry("technicianId", UUID.randomUUID().toString()),
+                Map.entry("previousStatus", "BOOKING_CONFIRMED"),
+                Map.entry("newStatus", "TECHNICIAN_ASSIGNED"));
 
         rabbitTemplate.convertAndSend(
                 "fixforward.events", RepairJobStatusChangedEvent.ROUTING_KEY, event);
