@@ -59,6 +59,20 @@ jobs:
       RABBITMQ_DEFAULT_PASS: ci_rabbit_password_not_for_production
       JAVA_TOOL_OPTIONS: "-Duser.timezone=UTC"
     steps:
+      - name: Verify runner memory before AI build and Java tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          total_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+          available_kib=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
+          total_gib=$(awk -v kib="$total_kib" 'BEGIN {printf "%.2f", kib/1024/1024}')
+          available_gib=$(awk -v kib="$available_kib" 'BEGIN {printf "%.2f", kib/1024/1024}')
+          echo "Runner memory: total=${total_gib} GiB, available=${available_gib} GiB"
+          test "$total_kib" -ge 14680064 || {
+            echo "AI build and Java tests require a runner with at least 14 GiB RAM."
+            exit 1
+          }
+
       - uses: actions/checkout@v4
 
       - name: Set up Java 21
