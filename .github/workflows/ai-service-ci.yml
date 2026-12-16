@@ -69,8 +69,10 @@ jobs:
             --env POSTGRES_PASSWORD=ci_test_password \
             --publish 5432:5432 \
             pgvector/pgvector:pg17
+          # Start the official image as root so its entrypoint can initialize
+          # /var/lib/rabbitmq and then drop privileges to the rabbitmq user.
           docker run --detach --name fixforward-ai-rabbitmq \
-            --tmpfs /var/lib/rabbitmq:rw,noexec,nosuid,size=64m,uid=999,gid=999,mode=0700 \
+            --user root \
             --env RABBITMQ_DEFAULT_USER=fixforward_ci \
             --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \
             --env RABBITMQ_ERLANG_COOKIE=fixforward-ci-erlang-cookie-not-for-production \
