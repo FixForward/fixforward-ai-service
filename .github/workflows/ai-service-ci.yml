@@ -73,6 +73,7 @@ jobs:
             --env RABBITMQ_DEFAULT_USER=fixforward_ci \
             --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \
             --env RABBITMQ_ERLANG_COOKIE=fixforward-ci-erlang-cookie-not-for-production \
+            --env HOME=/tmp \
             --publish 5672:5672 \
             rabbitmq:3.13-management
           for attempt in $(seq 1 60); do
