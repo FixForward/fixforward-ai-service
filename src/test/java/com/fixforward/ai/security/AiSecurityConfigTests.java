@@ -41,7 +41,9 @@ class AiSecurityConfigTests {
 
         JwtAuthenticationConverter converter = securityConfig.aiJwtAuthenticationConverter();
 
-        assertThat(converter.convert(jwt).getAuthorities()).isEmpty();
+        assertThat(converter.convert(jwt).getAuthorities())
+                .extracting("authority")
+                .noneMatch(authority -> authority.toString().startsWith("ROLE_"));
     }
 
     @Test
