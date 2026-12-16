@@ -63,19 +63,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --detach --name fixforward-ai-postgres \\
-            --env POSTGRES_DB=fixforward_ai_db \\
-            --env POSTGRES_USER=fixforward_ai_user \\
-            --env POSTGRES_PASSWORD=ci_test_password \\
-            --publish 5432:5432 \\
+          docker run --detach --name fixforward-ai-postgres \
+            --env POSTGRES_DB=fixforward_ai_db \
+            --env POSTGRES_USER=fixforward_ai_user \
+            --env POSTGRES_PASSWORD=ci_test_password \
+            --publish 5432:5432 \
             pgvector/pgvector:pg17
-          docker run --detach --name fixforward-ai-rabbitmq \\
-            --env RABBITMQ_DEFAULT_USER=fixforward_ci \\
-            --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \\
-            --publish 5672:5672 \\
+          docker run --detach --name fixforward-ai-rabbitmq \
+            --env RABBITMQ_DEFAULT_USER=fixforward_ci \
+            --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \
+            --publish 5672:5672 \
             rabbitmq:3.13-management
           for attempt in $(seq 1 60); do
-            if docker exec fixforward-ai-postgres pg_isready -U fixforward_ai_user -d fixforward_ai_db >/dev/null 2>&1 \\
+            if docker exec fixforward-ai-postgres pg_isready -U fixforward_ai_user -d fixforward_ai_db >/dev/null 2>&1 \
               && docker exec fixforward-ai-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1; then
               echo "PostgreSQL/pgvector and RabbitMQ are ready."
               exit 0
@@ -98,21 +98,21 @@ jobs:
       - name: Run Docker image and verify readiness/non-root runtime
         run: |
           set -euo pipefail
-          docker run --detach --name fixforward-ai-runtime --network host \\
-            --env SERVER_PORT=8084 \\
-            --env DB_URL="$DB_URL" \\
-            --env DB_USERNAME="$DB_USERNAME" \\
-            --env DB_PASSWORD="$DB_PASSWORD" \\
-            --env RABBITMQ_HOST=127.0.0.1 \\
-            --env RABBITMQ_PORT=5672 \\
-            --env RABBITMQ_DEFAULT_USER="$RABBITMQ_DEFAULT_USER" \\
-            --env RABBITMQ_DEFAULT_PASS="$RABBITMQ_DEFAULT_PASS" \\
-            --env RABBITMQ_VHOST=/ \\
-            --env AI_SERVICE_SHARED_TOKEN="$AI_SERVICE_SHARED_TOKEN" \\
-            --env OPENAI_API_KEY="$OPENAI_API_KEY" \\
-            --env OPENAI_CHAT_MODEL="$OPENAI_CHAT_MODEL" \\
-            --env OPENAI_EMBEDDING_MODEL="$OPENAI_EMBEDDING_MODEL" \\
-            --env AI_EVENT_OUTBOX_PUBLISHER_ENABLED=false \\
+          docker run --detach --name fixforward-ai-runtime --network host \
+            --env SERVER_PORT=8084 \
+            --env DB_URL="$DB_URL" \
+            --env DB_USERNAME="$DB_USERNAME" \
+            --env DB_PASSWORD="$DB_PASSWORD" \
+            --env RABBITMQ_HOST=127.0.0.1 \
+            --env RABBITMQ_PORT=5672 \
+            --env RABBITMQ_DEFAULT_USER="$RABBITMQ_DEFAULT_USER" \
+            --env RABBITMQ_DEFAULT_PASS="$RABBITMQ_DEFAULT_PASS" \
+            --env RABBITMQ_VHOST=/ \
+            --env AI_SERVICE_SHARED_TOKEN="$AI_SERVICE_SHARED_TOKEN" \
+            --env OPENAI_API_KEY="$OPENAI_API_KEY" \
+            --env OPENAI_CHAT_MODEL="$OPENAI_CHAT_MODEL" \
+            --env OPENAI_EMBEDDING_MODEL="$OPENAI_EMBEDDING_MODEL" \
+            --env AI_EVENT_OUTBOX_PUBLISHER_ENABLED=false \
             fixforward-ai-service:${{ github.sha }}
           healthy=false
           for attempt in $(seq 1 60); do
