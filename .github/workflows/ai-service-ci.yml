@@ -69,12 +69,12 @@ jobs:
             --env POSTGRES_PASSWORD=ci_test_password \
             --publish 5432:5432 \
             pgvector/pgvector:pg17
-          docker run --detach --name fixforward-ai-rabbitmq \\
-            --tmpfs /var/lib/rabbitmq:rw,nosuid,size=64m,mode=1777 \\
-            --env RABBITMQ_DEFAULT_USER=fixforward_ci \\
-            --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \\
-            --env RABBITMQ_ERLANG_COOKIE=fixforward-ci-erlang-cookie-not-for-production \\
-            --publish 5672:5672 \\
+          docker run --detach --name fixforward-ai-rabbitmq \
+            --tmpfs /var/lib/rabbitmq:rw,nosuid,size=64m,mode=1777 \
+            --env RABBITMQ_DEFAULT_USER=fixforward_ci \
+            --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \
+            --env RABBITMQ_ERLANG_COOKIE=fixforward-ci-erlang-cookie-not-for-production \
+            --publish 5672:5672 \
             rabbitmq:3.13-management
           for attempt in $(seq 1 60); do
             if docker exec fixforward-ai-postgres pg_isready -U fixforward_ai_user -d fixforward_ai_db >/dev/null 2>&1 \
