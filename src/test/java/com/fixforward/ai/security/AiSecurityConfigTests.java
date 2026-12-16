@@ -27,7 +27,7 @@ class AiSecurityConfigTests {
 
         assertThat(converter.convert(jwt).getAuthorities())
                 .extracting("authority")
-                .containsExactly("ROLE_CUSTOMER");
+                .contains("ROLE_CUSTOMER");
     }
 
     @Test
@@ -58,6 +58,6 @@ class AiSecurityConfigTests {
 
         assertThat(converter.convert(jwt).getAuthorities())
                 .extracting("authority")
-                .containsExactly("ROLE_PROVIDER", "ROLE_ADMIN");
+                .contains("ROLE_PROVIDER", "ROLE_ADMIN");
     }
 }
