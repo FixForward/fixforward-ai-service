@@ -30,7 +30,7 @@ public class AiSecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/api/v1/product-passport/**", "/api/v1/product-identification/**", "/api/v1/repair-progress/**", "/api/v1/maintenance-recommendations/**", "/api/v1/conversations/**").hasAuthority("ROLE_CUSTOMER")
                         .requestMatchers("/internal/v1/**").denyAll()
                         // Every other AI API must at least have a verified JWT.
