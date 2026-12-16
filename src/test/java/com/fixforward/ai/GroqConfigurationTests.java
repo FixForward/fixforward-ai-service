@@ -19,6 +19,13 @@ class OpenAiConfigurationTests {
     }
 
     @Test
+    void embeddingEndpointCanBeOverriddenForDeterministicIntegrationTests() throws Exception {
+        Properties properties = loadApplicationProperties();
+        assertEquals("${OPENAI_EMBEDDING_BASE_URL:https://api.openai.com}",
+                properties.getProperty("spring.ai.openai.embedding.base-url"));
+    }
+
+    @Test
     void resolvesChatAndEmbeddingKeysFromOpenAiEnvironmentVariable() throws Exception {
         Properties properties = loadApplicationProperties();
         assertEquals("${OPENAI_API_KEY:}", properties.getProperty("spring.ai.openai.api-key"));
