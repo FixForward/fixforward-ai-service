@@ -70,7 +70,6 @@ jobs:
             --publish 5432:5432 \
             pgvector/pgvector:pg17
           docker run --detach --name fixforward-ai-rabbitmq \
-            --tmpfs /var/lib/rabbitmq:rw,nosuid,size=64m,mode=1777 \
             --env RABBITMQ_DEFAULT_USER=fixforward_ci \
             --env RABBITMQ_DEFAULT_PASS=ci_rabbit_password_not_for_production \
             --env RABBITMQ_ERLANG_COOKIE=fixforward-ci-erlang-cookie-not-for-production \
