@@ -1,19 +1,14 @@
 # Build the executable Spring Boot application.
-FROM eclipse-temurin:21-jdk AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
 
 WORKDIR /workspace
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-
-# Normalize Windows CRLF line endings before executing the Maven wrapper.
-RUN sed -i 's/\r$//' ./mvnw && chmod +x ./mvnw
-
+COPY pom.xml ./
 COPY src/ ./src/
 
 # CI runs the complete test suite separately.
 # The image build packages the application without running tests again.
-RUN ./mvnw --batch-mode --no-transfer-progress -Dmaven.test.skip=true package
+RUN mvn --batch-mode --no-transfer-progress -Dmaven.test.skip=true package
 
 # Runtime image contains only the packaged application and Java 21 JRE.
 FROM eclipse-temurin:21-jre
