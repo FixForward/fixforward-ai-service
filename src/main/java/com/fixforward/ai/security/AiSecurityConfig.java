@@ -33,7 +33,10 @@ public class AiSecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/v1/product-passport/**", "/api/v1/product-identification/**", "/api/v1/repair-progress/**", "/api/v1/maintenance-recommendations/**", "/api/v1/conversations/**").hasAuthority("ROLE_CUSTOMER")
                         .requestMatchers("/internal/v1/**").denyAll()
-                        .anyRequest().permitAll())
+                        // Every other AI API must at least have a verified JWT.
+                        // Internal service routes are handled by the dedicated
+                        // higher-priority client security chain above.
+                        .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
         return http.build();
