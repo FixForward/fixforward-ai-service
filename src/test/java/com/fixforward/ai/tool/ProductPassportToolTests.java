@@ -38,7 +38,7 @@ class ProductPassportToolTests {
 
     @Test
     void failedAuthorizedLookupDoesNotMarkToolAsSuccessfullyInvoked() {
-        ProductServiceClient client = mock(ProductServiceClient.class);
+        ProductServiceClient client = org.mockito.Mockito.mock(ProductServiceClient.class);
         UUID authorizedProductId = UUID.randomUUID();
         String customerToken = "opaque-customer-token";
         when(client.getProductPassport(authorizedProductId, customerToken))
