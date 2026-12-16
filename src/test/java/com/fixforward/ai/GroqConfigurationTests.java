@@ -14,7 +14,8 @@ class OpenAiConfigurationTests {
     void usesTheOfficialOpenAiEndpointByDefault() throws Exception {
         Properties properties = loadApplicationProperties();
         assertFalse(properties.containsKey("spring.ai.openai.base-url"));
-        assertFalse(properties.containsKey("spring.ai.openai.chat.base-url"));
+        assertEquals("${OPENAI_BASE_URL:https://api.openai.com}",
+                properties.getProperty("spring.ai.openai.chat.base-url"));
     }
 
     @Test
