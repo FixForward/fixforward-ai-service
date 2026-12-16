@@ -19,29 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-          POSTGRES_DB: fixforward_ai_db
-          POSTGRES_USER: fixforward_ai_user
-          POSTGRES_PASSWORD: ci_test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U fixforward_ai_user -d fixforward_ai_db"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 24
-      rabbitmq:
-        image: rabbitmq:3.13-management
-        env:
-          RABBITMQ_DEFAULT_USER: fixforward_ci
-          RABBITMQ_DEFAULT_PASS: ci_rabbit_password_not_for_production
-        ports:
-          - 5672:5672
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 24
-    env:
       DB_URL: jdbc:postgresql://127.0.0.1:5432/fixforward_ai_db
       DB_USERNAME: fixforward_ai_user
       DB_PASSWORD: ci_test_password
@@ -69,6 +46,15 @@ jobs:
             echo "AI build and Java tests require a runner with at least 14 GiB RAM."
             exit 1
           }
+
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
 
       - name: Reset inherited Docker Hub credentials
         run: docker logout || true
@@ -101,15 +87,6 @@ jobs:
           echo "Database/broker containers did not become ready within 120 seconds."
           exit 1
 
-      - uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-
       - name: Build and run unit/integration tests
         run: |
           mvn --version
@@ -121,21 +98,21 @@ jobs:
       - name: Run Docker image and verify readiness/non-root runtime
         run: |
           set -euo pipefail
-          docker run --detach --name fixforward-ai-runtime --network host \
-            --env SERVER_PORT=8084 \
-            --env DB_URL="$DB_URL" \
-            --env DB_USERNAME="$DB_USERNAME" \
-            --env DB_PASSWORD="$DB_PASSWORD" \
-            --env RABBITMQ_HOST=127.0.0.1 \
-            --env RABBITMQ_PORT=5672 \
-            --env RABBITMQ_DEFAULT_USER="$RABBITMQ_DEFAULT_USER" \
-            --env RABBITMQ_DEFAULT_PASS="$RABBITMQ_DEFAULT_PASS" \
-            --env RABBITMQ_VHOST=/ \
-            --env AI_SERVICE_SHARED_TOKEN="$AI_SERVICE_SHARED_TOKEN" \
-            --env OPENAI_API_KEY="$OPENAI_API_KEY" \
-            --env OPENAI_CHAT_MODEL="$OPENAI_CHAT_MODEL" \
-            --env OPENAI_EMBEDDING_MODEL="$OPENAI_EMBEDDING_MODEL" \
-            --env AI_EVENT_OUTBOX_PUBLISHER_ENABLED=false \
+          docker run --detach --name fixforward-ai-runtime --network host \\
+            --env SERVER_PORT=8084 \\
+            --env DB_URL="$DB_URL" \\
+            --env DB_USERNAME="$DB_USERNAME" \\
+            --env DB_PASSWORD="$DB_PASSWORD" \\
+            --env RABBITMQ_HOST=127.0.0.1 \\
+            --env RABBITMQ_PORT=5672 \\
+            --env RABBITMQ_DEFAULT_USER="$RABBITMQ_DEFAULT_USER" \\
+            --env RABBITMQ_DEFAULT_PASS="$RABBITMQ_DEFAULT_PASS" \\
+            --env RABBITMQ_VHOST=/ \\
+            --env AI_SERVICE_SHARED_TOKEN="$AI_SERVICE_SHARED_TOKEN" \\
+            --env OPENAI_API_KEY="$OPENAI_API_KEY" \\
+            --env OPENAI_CHAT_MODEL="$OPENAI_CHAT_MODEL" \\
+            --env OPENAI_EMBEDDING_MODEL="$OPENAI_EMBEDDING_MODEL" \\
+            --env AI_EVENT_OUTBOX_PUBLISHER_ENABLED=false \\
             fixforward-ai-service:${{ github.sha }}
           healthy=false
           for attempt in $(seq 1 60); do
@@ -161,11 +138,10 @@ jobs:
         if: failure()
         run: docker logs fixforward-ai-runtime || true
 
+      - name: Stop AI runtime
+        if: always()
+        run: docker rm -f fixforward-ai-runtime || true
 
       - name: Stop PostgreSQL and RabbitMQ containers
         if: always()
         run: docker rm -f fixforward-ai-postgres fixforward-ai-rabbitmq || true
-
-      - name: Stop AI runtime
-        if: always()
-        run: docker rm -f fixforward-ai-runtime || true
